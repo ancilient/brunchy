@@ -1,6 +1,6 @@
 # projectmem - brunchy
 
-_Last updated: 2026-11-22_
+_Last updated: 2026-12-03_
 
 ## Project purpose
 Campus canteen pre-ordering for Sathyabama University, by Ancilient Technologies. Students order and pay on their phone, get one bill per stall, and collect their food at the counter with a pickup code. Stalls receive paid orders and do almost no extra work.
@@ -30,6 +30,7 @@ Campus canteen pre-ordering for Sathyabama University, by Ancilient Technologies
 - Real dashboard and sold-today figures; honest auto-start, wait timer and header
 - Vendor inventory: keep the daily quantity for + and Reset, show real sold today separately
 - Vendor app: choose canteen and stall after login, kept for the day
+- Merge: Merge branch 'feature/vendor-canteen-stall-selection' of https://github.com/ancilient/brunchy into feature/vendor-cantee
 
 ## Key files
 - `backend/.env.example`
