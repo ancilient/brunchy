@@ -8,6 +8,8 @@ import { type AuthUser, signAccessToken } from '../src/middleware/auth.js';
 import { MOCK_SIGNATURE_HEADER, signMockBody } from '../src/payments/mockGateway.js';
 import { attachRealtime, closeRealtime } from '../src/realtime.js';
 import { redis } from '../src/redis.js';
+import { setFreeOrdersForTests } from '../src/services/fees.js';
+import { clearSettingsCache } from '../src/services/settings.js';
 
 const quiet = () => undefined;
 
@@ -17,6 +19,9 @@ export async function resetDb() {
   await migrate(quiet);
   await seed(quiet);
   await redis.flushdb();
+  clearSettingsCache();
+  // Fees always on in tests; tests/fees.test.ts switches the free first orders back on.
+  setFreeOrdersForTests(0);
 }
 
 /** Starts the real HTTP server (with Socket.IO) on a random port. */
@@ -49,10 +54,20 @@ export const studentToken = (id = STUDENT_ID) => tokenFor({ id, role: 'student',
 export async function createStudents(n: number) {
   const ids: number[] = [];
   for (let i = 0; i < n; i++) {
-    const r = await exec(pool, "INSERT INTO users (name, phone, role) VALUES (?, ?, 'student')", [`Student ${i}`, `7${String(100000000 + i).slice(-9)}`]);
+    const phone = `9${randomBytes(5).toString('hex').slice(0, 9)}`;
+    const r = await exec(pool, "INSERT INTO users (name, phone, role) VALUES (?, ?, 'student')", [`Student ${ids.length + i}`, phone]);
     ids.push(r.insertId);
   }
   return ids;
+}
+
+export async function createStudent() {
+  const [id] = await createStudents(1);
+  return id;
+}
+
+export async function payMock(client: ReturnType<typeof api>, orderId: string, token: string) {
+  return client.post(`/payments/mock/${orderId}/pay`, {}, token);
 }
 
 export const setStock = (productId: number, qty: number) => exec(pool, 'UPDATE products SET stock_quantity = ? WHERE product_id = ?', [qty, productId]);
@@ -74,6 +89,8 @@ export function api(baseUrl: string) {
     get: (path: string, token?: string) => call('GET', path, undefined, token),
     post: (path: string, body: unknown, token?: string, headers?: Record<string, string>) => call('POST', path, body, token, headers),
     patch: (path: string, body: unknown, token?: string) => call('PATCH', path, body, token),
+    put: (path: string, body: unknown, token?: string) => call('PUT', path, body, token),
+    delete: (path: string, token?: string) => call('DELETE', path, undefined, token),
   };
 }
 

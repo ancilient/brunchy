@@ -111,7 +111,7 @@ class _BillCard extends StatelessWidget {
     // share too; a student cancellation refunds only the item total.
     final stallFault = b.status == 'rejected';
     final refundAmount = b.refundedAmount > 0 ? b.refundedAmount : (stallFault ? b.amountPaid : b.total);
-    final feeKept = isRefunded && b.platformFee > 0 && refundAmount < b.amountPaid;
+    final feeKept = isRefunded && b.feesPaid > 0 && refundAmount < b.amountPaid;
 
     Widget codeBox;
     if (isRefunded || isExpired) {
@@ -123,7 +123,7 @@ class _BillCard extends StatelessWidget {
           txt(
             (isExpired ? 'This bill can no longer be collected.' : '₹${fmtNum(refundAmount)} is being refunded to your original payment method.') +
                 (b.cancelReason != null && !isExpired ? ' Reason: ${b.cancelReason}.' : '') +
-                (!isExpired && feeKept ? ' The ₹${fmtNum(b.platformFee)} platform fee is not refunded when you cancel.' : ''),
+                (!isExpired && feeKept ? ' The ₹${fmtNum(b.feesPaid)} platform and convenience fees are not refunded when you cancel.' : ''),
             11, color: C.slate500, align: TextAlign.center),
         ]),
       );
@@ -188,7 +188,11 @@ class _BillCard extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          txt('Ordered: ${formatTime2Digit(b.createdAt)}', 10, color: C.slate400),
+          // Order ID (what to quote to Customer Care) is not the pickup code.
+          Row(children: [
+            Expanded(child: txt(b.orderCode.isEmpty ? 'Ordered: ${formatTime2Digit(b.createdAt)}' : 'Order ID: ${b.orderCode}', 10, w: w6, color: C.slate500, font: F.mono)),
+            if (b.orderCode.isNotEmpty) txt('Ordered: ${formatTime2Digit(b.createdAt)}', 10, color: C.slate400),
+          ]),
           const SizedBox(height: 4),
           for (final it in b.items)
             Padding(
@@ -203,14 +207,15 @@ class _BillCard extends StatelessWidget {
                 txt('₹${fmtNum(it.price * it.quantity)}', 12, font: F.mono),
               ]),
             ),
-          if (b.platformFee > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(children: [
-                Expanded(child: txt('Platform fee', 12, color: C.slate500)),
-                txt('₹${fmtNum(b.platformFee)}', 12, font: F.mono, color: C.slate500),
-              ]),
-            ),
+          for (final (label, amount) in [('Platform fee', b.platformFee), ('Convenience fee', b.convenienceFee)])
+            if (amount > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(children: [
+                  Expanded(child: txt(label, 12, color: C.slate500)),
+                  txt('₹${fmtNum(amount)}', 12, font: F.mono, color: C.slate500),
+                ]),
+              ),
           Container(
             margin: const EdgeInsets.only(top: 8),
             padding: const EdgeInsets.only(top: 8),
@@ -229,13 +234,18 @@ class _BillCard extends StatelessWidget {
               ],
             ]),
           ),
+          // GST number of the seller (server setting); a placeholder until it is registered.
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: txt('GSTIN: ${s.gstin ?? 'to be added'}', 10, color: C.slate400, font: F.mono),
+          ),
           // The stall accepts and hands over from the vendor app; the student can still cancel before cooking starts.
           if (b.status == 'waiting_for_acceptance' || b.status == 'accepted') ...[
             const SizedBox(height: 12),
             _action('Cancel & Refund (₹${fmtNum(b.total)})', C.rose50, C.rose700, C.rose200, null, () async {
-              final message = b.platformFee > 0
+              final message = b.feesPaid > 0
                   ? 'Cancel this bill? ₹${fmtNum(b.total)} is refunded to your payment method. '
-                      'The ₹${fmtNum(b.platformFee)} platform fee is not refunded when you cancel.'
+                      'The ₹${fmtNum(b.feesPaid)} platform and convenience fees are not refunded when you cancel.'
                   : 'Cancel this bill? The full amount is refunded to your payment method.';
               if (!await showConfirm(context, message)) return;
               final error = await s.cancelStudentBill(b.stallOrderId);
@@ -528,6 +538,27 @@ class ProfilePage extends StatelessWidget {
                 linkRow('Shield', C.purple500, 'Privacy Policy (DPDP Act 2023 Compliant)', () => onOpenPolicy('privacy'), divider: false),
               ]),
             ),
+            const SizedBox(height: 20),
+            // Account deletion (Google Play requires it inside the app).
+            Center(
+              child: Tap(
+                onTap: () async {
+                  if (!await _confirmDeleteAccount(context)) return;
+                  final error = await s.deleteAccount();
+                  if (error != null && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const LIcon('Trash2', size: 14, color: C.rose600),
+                    const SizedBox(width: 6),
+                    txt('Delete my account', 12, w: w7, color: C.rose600),
+                  ]),
+                ),
+              ),
+            ),
           ]),
         ),
       ),
@@ -535,8 +566,30 @@ class ProfilePage extends StatelessWidget {
   }
 }
 
-/// "Log out?" card that pops in over a blurred backdrop. Returns true when the student confirms.
-Future<bool> _confirmLogout(BuildContext context) async {
+/// "Log out?" card. Returns true when the student confirms.
+Future<bool> _confirmLogout(BuildContext context) => _confirmAction(
+      context,
+      icon: 'LogOut',
+      title: 'Log out of Brunchy?',
+      body: 'Your cart on this phone will be cleared. You can sign back in anytime with your Google account.',
+      cancel: 'Stay',
+      ok: 'Log out',
+    );
+
+/// "Delete your account?" card. Returns true when the student confirms.
+Future<bool> _confirmDeleteAccount(BuildContext context) => _confirmAction(
+      context,
+      icon: 'Trash2',
+      title: 'Delete your account?',
+      body: 'Your name, email and Google sign-in are removed from Brunchy and you are signed out. '
+          'Bills you already paid are kept without your details, for accounting. This cannot be undone.',
+      cancel: 'Keep account',
+      ok: 'Delete',
+    );
+
+/// A confirm card that pops in over a blurred backdrop. Returns true when the student confirms.
+Future<bool> _confirmAction(BuildContext context,
+    {required String icon, required String title, required String body, required String cancel, required String ok}) async {
   final r = await showGeneralDialog<bool>(
     context: context,
     barrierDismissible: true,
@@ -562,13 +615,12 @@ Future<bool> _confirmLogout(BuildContext context) async {
                   width: 64, height: 64,
                   decoration: BoxDecoration(color: C.rose50, shape: BoxShape.circle, border: Border.all(color: C.rose200, width: 2)),
                   alignment: Alignment.center,
-                  child: const LIcon('LogOut', size: 26, color: C.rose600),
+                  child: LIcon(icon, size: 26, color: C.rose600),
                 ),
                 const SizedBox(height: 16),
-                txt('Log out of Brunchy?', 18, w: w7, font: F.display, align: TextAlign.center),
+                txt(title, 18, w: w7, font: F.display, align: TextAlign.center),
                 const SizedBox(height: 8),
-                txt('Your cart on this phone will be cleared. You can log back in anytime with your phone number and an OTP.',
-                    12, color: C.slate500, align: TextAlign.center, height: 1.5),
+                txt(body, 12, color: C.slate500, align: TextAlign.center, height: 1.5),
                 const SizedBox(height: 24),
                 Row(children: [
                   Expanded(
@@ -578,7 +630,7 @@ Future<bool> _confirmLogout(BuildContext context) async {
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         decoration: BoxDecoration(color: C.cream, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.amber200)),
                         alignment: Alignment.center,
-                        child: txt('Stay', 14, w: w7, color: C.slate700),
+                        child: txt(cancel, 14, w: w7, color: C.slate700),
                       ),
                     ),
                   ),
@@ -594,7 +646,7 @@ Future<bool> _confirmLogout(BuildContext context) async {
                           boxShadow: [BoxShadow(color: C.a(C.rose600, 0.3), blurRadius: 12, offset: const Offset(0, 6))],
                         ),
                         alignment: Alignment.center,
-                        child: txt('Log out', 14, w: w7, color: Colors.white),
+                        child: txt(ok, 14, w: w7, color: Colors.white),
                       ),
                     ),
                   ),

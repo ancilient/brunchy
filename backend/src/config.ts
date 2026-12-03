@@ -25,10 +25,20 @@ const schema = z.object({
   JWT_REFRESH_DAYS: z.coerce.number().int().positive().default(30),
 
   HOLD_MINUTES: z.coerce.number().positive().default(5),
-  /** Kept for schema/API compatibility; charged amount is always 0 (platform fee only). */
+  /** Old flat convenience fee (₹). No longer used: the convenience fee is CONVENIENCE_FEE_PERCENT of the items. */
   CONVENIENCE_FEE: z.coerce.number().min(0).default(0),
-  /** Platform fee = this % of item subtotal only (covers platform fee + GST; no separate stall GST). */
-  PLATFORM_FEE_PERCENT: z.coerce.number().min(0).default(2.36),
+  /** Payable = item total + platform fee + convenience fee, each this % of the item total (no separate stall GST). */
+  PLATFORM_FEE_PERCENT: z.coerce.number().min(0).default(3),
+  CONVENIENCE_FEE_PERCENT: z.coerce.number().min(0).default(3),
+  /** A student's first N paid orders have no platform or convenience fee. */
+  FREE_ORDERS_PER_STUDENT: z.coerce.number().int().min(0).default(2),
+
+  // Customer Care in the student app (served by GET /app-config, so they change without a new app). Empty = hidden.
+  SUPPORT_EMAIL: z.string().default(''),
+  SUPPORT_PHONE: z.string().default(''), // e.g. +919876543210
+  SUPPORT_WHATSAPP: z.string().default(''), // e.g. 919876543210 (country code, digits only)
+  /** GST number printed on bills. Empty = the bill shows a placeholder until it is registered. */
+  GSTIN: z.string().default(''),
 
   PAYMENT_GATEWAY: z.enum(['mock', 'razorpay']).default('mock'),
   MOCK_GATEWAY_SECRET: z.string().min(16).optional(),
@@ -54,6 +64,22 @@ const schema = z.object({
   IGNORE_CANTEEN_HOURS: bool(false),
   JOBS_ENABLED: bool(true),
   RATE_LIMIT_ENABLED: bool(true),
+  // Google sign-ins per 10 minutes. Per internet address it is high on purpose: a whole campus on one Wi-Fi network
+  // shares one public address. Per Google account it stays tight, which is what stops abuse.
+  GOOGLE_SIGNINS_PER_IP: z.coerce.number().int().positive().default(600),
+  GOOGLE_SIGNINS_PER_ACCOUNT: z.coerce.number().int().positive().default(10),
+
+  // Admin panel (admin_web). Browser origins allowed to send the panel's refresh cookie (comma separated).
+  ADMIN_ORIGINS: z
+    .string()
+    .default('http://localhost:5173')
+    .transform((v) => v.split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean)),
+  // "lax" when the panel and the API share a site (localhost, or admin.x.in + api.x.in); "none" across sites (needs HTTPS).
+  ADMIN_COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+  // Photos uploaded from the panel. In production Caddy serves this folder at https://<API_DOMAIN>/uploads/.
+  UPLOADS_DIR: z.string().default('../deploy/uploads'),
+  // Public address of that folder, e.g. https://api.example.in/uploads (empty = this server's own /uploads).
+  PUBLIC_UPLOADS_URL: z.string().default(''),
 });
 
 const parsed = schema.safeParse(process.env);

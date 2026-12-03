@@ -6,9 +6,11 @@ import { scheduleHoldExpiry } from '../jobs/holdExpiry.js';
 import { gateway } from '../payments/gateway.js';
 import { canteenTakesOrders, effectiveStallStatus, toPaise, toRupees } from '../util.js';
 import { audit } from './audit.js';
+import { feesFor, splitByWeight } from './fees.js';
 import { releaseHolds } from './holds.js';
 import { bustMenuCache } from './menu.js';
 import { loadOrder } from './orders.js';
+import { getSettings } from './settings.js';
 
 export interface CartLine {
   productId: number;
@@ -65,27 +67,36 @@ export async function recalcTotals(conn: PoolConnection, orderId: number) {
     subtotal += billSubtotal;
     billSubtotals.push({ id: bill.stall_order_id, paise: billSubtotal });
   }
-  // Platform fee = % of item total (rate already covers platform fee + GST).
-  const platformFee = Math.round((subtotal * config.PLATFORM_FEE_PERCENT) / 100);
-  // Split it across the bills by item subtotal; the last bill takes the rounding so the shares add up exactly.
-  let feeLeft = platformFee;
+  // Payable = items + platform fee + convenience fee (each a % of the items), or items only for a student's first
+  // free orders. No separate stall GST.
+  const order = await one<{ user_id: number }>(conn, 'SELECT user_id FROM orders WHERE order_id = ?', [orderId]);
+  const fees = await feesFor(conn, order!.user_id, orderId, subtotal);
+  // Each bill keeps its share of both fees (split by item subtotal; the shares add up exactly).
+  const weights = billSubtotals.map((b) => b.paise);
+  const platformShares = splitByWeight(fees.platformPaise, weights);
+  const convenienceShares = splitByWeight(fees.conveniencePaise, weights);
   for (const [i, b] of billSubtotals.entries()) {
-    const share = i === billSubtotals.length - 1 ? feeLeft : subtotal > 0 ? Math.floor((platformFee * b.paise) / subtotal) : 0;
-    feeLeft -= share;
-    // No separate stall GST or convenience fee: the bill total is the item subtotal (what the stall earns).
-    await exec(conn, 'UPDATE stall_orders SET subtotal = ?, tax = 0, platform_fee = ?, total = ? WHERE stall_order_id = ?', [
+    // The bill total is the item subtotal: what the stall earns.
+    await exec(conn, 'UPDATE stall_orders SET subtotal = ?, tax = 0, platform_fee = ?, convenience_fee = ?, total = ? WHERE stall_order_id = ?', [
       toRupees(b.paise),
-      toRupees(share),
+      toRupees(platformShares[i]),
+      toRupees(convenienceShares[i]),
       toRupees(b.paise),
       b.id,
     ]);
   }
-  await exec(conn, 'UPDATE orders SET subtotal = ?, tax = 0, convenience_fee = 0, additional_fee = ?, total = ? WHERE order_id = ?', [
-    toRupees(subtotal),
-    toRupees(platformFee),
-    toRupees(subtotal + platformFee),
-    orderId,
-  ]);
+  await exec(
+    conn,
+    'UPDATE orders SET subtotal = ?, tax = 0, convenience_fee = ?, additional_fee = ?, fees_waived = ?, total = ? WHERE order_id = ?',
+    [
+      toRupees(subtotal),
+      toRupees(fees.conveniencePaise),
+      toRupees(fees.platformPaise),
+      fees.waived,
+      toRupees(subtotal + fees.platformPaise + fees.conveniencePaise),
+      orderId,
+    ],
+  );
 }
 
 /**
@@ -109,6 +120,12 @@ export async function checkout(userId: number, input: { canteenId: number; items
   const canteen = await one(pool, 'SELECT * FROM canteens WHERE canteen_id = ? AND is_active = TRUE', [input.canteenId]);
   if (!canteen) throw notFound('CANTEEN_NOT_FOUND', 'Canteen not found');
   if (!canteenTakesOrders(canteen as never)) throw conflict('CANTEEN_CLOSED', 'This canteen is not taking orders right now.');
+  // Switches and limits from the admin panel (Fees & app settings, Canteens).
+  const settings = await getSettings();
+  if (settings.maintenanceMode) throw conflict('MAINTENANCE', 'Brunchy is under maintenance. Please try again in a little while.');
+  if (settings.orderingPaused) throw conflict('ORDERING_PAUSED_GLOBAL', 'Ordering is paused right now. Please try again in a little while.');
+  if (canteen.hidden) throw notFound('CANTEEN_NOT_FOUND', 'Canteen not found');
+  const minOrderPaise = toPaise(Math.max(settings.minOrderValue, Number(canteen.min_order ?? 0)));
 
   let orderId: number;
   try {
@@ -151,6 +168,11 @@ export async function checkout(userId: number, input: { canteenId: number; items
         });
       }
 
+      const itemTotalPaise = taken.reduce((s, t) => s + toPaise(t.p.price) * t.take, 0);
+      if (minOrderPaise > 0 && itemTotalPaise < minOrderPaise) {
+        throw conflict('BELOW_MIN_ORDER', `The minimum order here is ₹${toRupees(minOrderPaise)}.`, { minOrder: toRupees(minOrderPaise) });
+      }
+
       // Atomic stock reduction (blueprint query A). The rows are locked, so this cannot oversell.
       for (const t of taken) {
         if (t.take === 0) continue;
@@ -162,7 +184,7 @@ export async function checkout(userId: number, input: { canteenId: number; items
         if (r.affectedRows !== 1) throw new AppError(409, 'STOCK_CHANGED', 'Stock changed while ordering. Please try again.');
       }
 
-      const holdSeconds = Math.round(config.HOLD_MINUTES * 60);
+      const holdSeconds = Math.round(settings.holdMinutes * 60);
       const order = await exec(
         conn,
         `INSERT INTO orders (user_id, canteen_id, idempotency_key, subtotal, tax, convenience_fee, additional_fee, total, payment_expires_at)
