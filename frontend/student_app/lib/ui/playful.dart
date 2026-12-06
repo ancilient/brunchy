@@ -1,5 +1,5 @@
-// Playful, UI-only motion: the animated empty-state characters (tiffin, plate, idli search, sleepy chai,
-// closed stall), steam on hot dishes, the chai pour loader, filter coffee pull to refresh, the dosa on the
+// Playful, UI-only motion: the realistic empty-state pictures with gentle motion (tiffin, thali, idli,
+// cold chai, closed stall), steam on hot dishes, the chai pour loader, filter coffee pull to refresh, the dosa on the
 // cooking screen, food confetti, the idli thumbs up and the time-of-day greeting.
 // Everything loops softly and stands still when the phone asks for reduced motion.
 import 'dart:async';
@@ -7,9 +7,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
-import 'art_layers.dart';
 import 'theme.dart';
 
 // ---------------------------------------------------------------------------------------------------------
@@ -63,7 +61,9 @@ mixin _Looping<T extends StatefulWidget> on State<T>, TickerProviderStateMixin<T
 
 enum ArtKind { tiffin, plate, search, offline, closed }
 
-/// One of the five food characters, drawn from layers so each part can move on its own.
+/// One of the five realistic empty-state pictures (assets/empty), each with its own gentle motion:
+/// the open tiffin rattles, the empty thali tilts and floats, the idli squishes and hops, the cold chai
+/// sways with "z z z", and the bulb over the closed stall glows.
 class PlayfulArt extends StatefulWidget {
   const PlayfulArt(this.kind, {super.key, this.width = 190});
   final ArtKind kind;
@@ -73,133 +73,80 @@ class PlayfulArt extends StatefulWidget {
 }
 
 class _PlayfulArtState extends State<PlayfulArt> with TickerProviderStateMixin, _Looping<PlayfulArt> {
-  // The closed stall's shutter rolls down once when it first appears.
-  late final _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
-
-  static final Map<String, String> _svgCache = {};
-
   @override
   Duration get loopDuration => switch (widget.kind) {
-        ArtKind.tiffin => const Duration(milliseconds: 3600),
-        ArtKind.plate => const Duration(milliseconds: 4000),
-        ArtKind.search => const Duration(milliseconds: 4500),
+        ArtKind.tiffin => const Duration(milliseconds: 3200),
+        ArtKind.plate => const Duration(milliseconds: 3600),
+        ArtKind.search => const Duration(milliseconds: 2800),
         ArtKind.offline => const Duration(milliseconds: 3000),
-        ArtKind.closed => const Duration(milliseconds: 2600),
+        ArtKind.closed => const Duration(milliseconds: 2400),
       };
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (still) {
-      _intro.value = 1;
-    } else if (_intro.value == 0 && !_intro.isAnimating) {
-      _intro.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    _intro.dispose();
-    super.dispose();
-  }
-
-  Widget _layer(String key, {double dx = 0, double dy = 0, double rot = 0, double sx = 1, double sy = 1, Offset pivot = Offset.zero, double opacity = 1}) {
-    final name = widget.kind.name;
-    final svg = _svgCache.putIfAbsent('$name/$key', () => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 140">${kArtLayers[name]![key]!}</svg>');
-    final k = widget.width / 160;
-    Widget c = SvgPicture.string(svg, width: widget.width, height: widget.width * 140 / 160);
-    if (dx != 0 || dy != 0 || rot != 0 || sx != 1 || sy != 1) {
-      final m = Matrix4.translationValues((pivot.dx + dx) * k, (pivot.dy + dy) * k, 0)
-        ..multiply(Matrix4.rotationZ(rot * math.pi / 180))
-        ..multiply(Matrix4.diagonal3Values(sx, sy, 1))
-        ..multiply(Matrix4.translationValues(-pivot.dx * k, -pivot.dy * k, 0));
-      c = Transform(transform: m, child: c);
-    }
-    if (opacity < 1) c = Opacity(opacity: opacity.clamp(0.0, 1.0), child: c);
-    return Positioned.fill(child: c);
-  }
-
-  List<Widget> _layers(double t) {
+  Widget _motion(double t, Widget img) {
     switch (widget.kind) {
-      case ArtKind.tiffin:
-        final bob = -3 * wave(t, 2);
-        final puff = kf(t, [[0, 0], [.58, 0], [.66, 1], [.82, 1], [.9, 0], [1, 0]]);
-        return [
-          _layer('shadow'),
-          _layer('body', dy: bob),
-          _layer('eyes', dy: bob, sy: kf(t, [[0, 1], [.45, 1], [.48, .1], [.51, 1], [1, 1]]), pivot: const Offset(80, 90)),
-          if (puff > 0) _layer('puff', dy: bob + 6 * (1 - puff), opacity: puff),
-          _layer('lid',
-              dx: kf(t, [[0, 0], [.55, 0], [.65, 4], [.75, 4], [.85, 0], [1, 0]]),
-              dy: bob + kf(t, [[0, 0], [.55, 0], [.65, -22], [.75, -20], [.85, -2], [.92, 0], [1, 0]]),
-              rot: kf(t, [[0, 0], [.55, 0], [.65, -14], [.75, -10], [.85, 2], [.92, -1], [1, 0]]),
-              pivot: const Offset(50, 52)),
-        ];
-      case ArtKind.plate:
-        return [
-          _layer('shadow'),
-          _layer('fork'),
-          _layer('spoon', rot: -8 * wave(t, 2), pivot: const Offset(128, 120)),
-          _layer('plate'),
-          _layer('pupils', dx: kf(t, [[0, 0], [.2, 0], [.3, -4], [.5, -4], [.6, 4], [.8, 4], [.9, 0], [1, 0]])),
-          _layer('bubble', dy: -6 * wave(t, 2), rot: 6 * math.sin(2 * math.pi * t * 2), pivot: const Offset(118, 32)),
-        ];
-      case ArtKind.search:
-        return [
-          _layer('plate'),
-          _layer('idli', dy: -3 * wave(t, 3)),
-          _layer('lens',
-              dx: kf(t, [[0, 0], [.25, -34], [.5, 0], [.75, 30], [1, 0]]),
-              dy: kf(t, [[0, 0], [.25, 6], [.5, 12], [.75, 4], [1, 0]])),
-        ];
-      case ArtKind.offline:
-        final sway = 3 * math.sin(2 * math.pi * t);
-        const pivot = Offset(72, 126);
-        Widget steam(int i) {
-          final p = (t + i / 3) % 1;
-          return _layer('steam${i + 1}', dy: 6 - 20 * p, rot: sway, pivot: pivot, opacity: kf(p, [[0, 0], [.3, .8], [.7, .5], [1, 0]]));
-        }
-        Widget zz(int i) {
-          final p = (t + i / 3) % 1;
-          final s = 0.6 + 0.5 * p;
-          return _layer('z', dx: 14 * p, dy: -22 * p, sx: s, sy: s, pivot: const Offset(101, 66), opacity: kf(p, [[0, 0], [.4, 1], [1, 0]]));
-        }
-        Widget wifi(int i) => _layer('wifi${i + 1}', opacity: 0.25 + 0.75 * wave(t, 2, -i * 0.12));
-        return [
-          _layer('shadow'),
-          steam(0), steam(1), steam(2),
-          _layer('glass', rot: sway, pivot: pivot),
-          zz(0), zz(1), zz(2),
-          wifi(0), wifi(1), wifi(2),
-          _layer('slash'),
-        ];
-      case ArtKind.closed:
-        Widget star(int i, Offset c) {
-          final w = wave(t, 1, i * 0.27);
-          return _layer('star${i + 1}', sx: 0.7 + 0.3 * w, sy: 0.7 + 0.3 * w, pivot: c, opacity: 0.3 + 0.7 * w);
-        }
-        return [
-          _layer('moon', rot: 4 * math.sin(2 * math.pi * t), pivot: const Offset(124, 26)),
-          star(0, const Offset(34, 29)),
-          star(1, const Offset(100, 15)),
-          star(2, const Offset(146, 63)),
-          _layer('stall'),
-          _layer('shutter', sy: 0.15 + 0.85 * Curves.easeOutCubic.transform(_intro.value), pivot: const Offset(80, 56)),
-          _layer('frame'),
-          _layer('board', rot: 7 * math.cos(2 * math.pi * t), pivot: const Offset(100, 58)),
-        ];
+      case ArtKind.tiffin: // a little rattle every few seconds
+        final deg = kf(t, [[0, 0], [.62, 0], [.66, -6], [.70, 5], [.74, -4], [.78, 3], [.82, 0], [1, 0]]);
+        return Transform.rotate(angle: deg * math.pi / 180, alignment: const Alignment(0, 0.9), child: img);
+      case ArtKind.plate: // slow tilt and float
+        return Transform.translate(
+          offset: Offset(0, -5 * wave(t)),
+          child: Transform.rotate(angle: (-4 + 8 * wave(t)) * math.pi / 180, child: img),
+        );
+      case ArtKind.search: // squish and hop
+        final sx = kf(t, [[0, 1], [.55, 1], [.62, 1.04], [.72, .97], [.82, 1.02], [.9, 1], [1, 1]]);
+        final sy = kf(t, [[0, 1], [.55, 1], [.62, .94], [.72, 1.05], [.82, .97], [.9, 1], [1, 1]]);
+        final dy = kf(t, [[0, 0], [.55, 0], [.62, 3], [.72, -10], [.82, 0], [1, 0]]);
+        return Transform.translate(
+          offset: Offset(0, dy),
+          child: Transform(alignment: Alignment.bottomCenter, transform: Matrix4.diagonal3Values(sx, sy, 1), child: img),
+        );
+      case ArtKind.offline: // sleepy sway with floating z's
+        final w = widget.width;
+        return Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+          Transform.rotate(angle: 2 * math.sin(2 * math.pi * t) * math.pi / 180, alignment: Alignment.bottomCenter, child: img),
+          for (var i = 0; i < 3; i++)
+            Builder(builder: (_) {
+              final p = (t + i / 3) % 1;
+              return Positioned(
+                left: w * 0.24 + 18 * p,
+                top: w * 0.12 - 30 * p,
+                child: Opacity(
+                  opacity: kf(p, [[0, 0], [.4, 1], [1, 0]]),
+                  child: Transform.scale(scale: 0.6 + 0.55 * p, child: txt('z', 16, w: w8, color: C.caramel)),
+                ),
+              );
+            }),
+        ]);
+      case ArtKind.closed: // the bulb glows and flickers, the stall floats a touch
+        final flicker = (t > 0.45 && t < 0.48) ? 0.35 : 0.55 + 0.4 * wave(t);
+        final w = widget.width;
+        return Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+          Transform.translate(offset: Offset(0, -3 * wave(t)), child: img),
+          Positioned(
+            top: w * 0.02,
+            child: IgnorePointer(
+              child: Container(
+                width: w * 0.38,
+                height: w * 0.38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(colors: [C.a(C.honey, 0.8 * flicker), C.a(C.honey, 0)]),
+                ),
+              ),
+            ),
+          ),
+        ]);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final h = widget.width * 140 / 160;
+    final img = Image.asset('assets/empty/${widget.kind.name}.png', width: widget.width * 0.92, height: h * 0.92, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
     return SizedBox(
       width: widget.width,
-      height: widget.width * 140 / 160,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([loop, _intro]),
-        builder: (_, __) => Stack(clipBehavior: Clip.none, children: _layers(loop.value)),
-      ),
+      height: h,
+      child: Center(child: AnimatedBuilder(animation: loop, builder: (_, __) => _motion(still ? 0 : loop.value, img))),
     );
   }
 }

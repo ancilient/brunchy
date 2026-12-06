@@ -162,7 +162,7 @@ class _StudentHomeState extends State<StudentHome> {
                       icon: 'AlertCircle',
                       tone: C.slate600,
                       title: "You're offline",
-                      line: s.menuFromServer ? 'Even the chai dozed off. Showing the last menu we saved, prices may have changed.' : 'Even the chai dozed off. Connect to the internet to see the live menu.',
+                      line: s.menuFromServer ? 'The chai went cold and the wifi is asleep. Showing the last menu we saved, prices may have changed.' : 'The chai went cold and the wifi is asleep. Connect to the internet to see the live menu.',
                       actionLabel: s.menuRefreshing ? 'Trying…' : 'Retry',
                       onAction: s.menuRefreshing ? null : () => s.refreshMenu(),
                     ),
@@ -433,7 +433,7 @@ class _StudentHomeState extends State<StudentHome> {
             art: const PlayfulArt(ArtKind.search),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
             title: 'No dishes match "$query"',
-            line: 'We searched every stall and only found this shy idli. Try another name, like "chai" or "burger".',
+            line: 'We searched every stall and only found this one idli. Try another name, like "chai" or "burger".',
             buttonLabel: 'Clear search',
             onButton: () => _search.clear(),
           );
