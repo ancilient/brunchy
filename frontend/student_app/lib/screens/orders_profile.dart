@@ -9,6 +9,7 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../state/models.dart';
 import '../ui/icons.dart';
+import '../ui/motion.dart';
 import '../ui/theme.dart';
 
 class OrdersPage extends StatelessWidget {
@@ -142,7 +143,13 @@ class _BillCard extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             txt('COUNTER PICKUP CODE:', 10, w: w7, color: C.slate500, spacing: 0.5),
             const SizedBox(height: 2),
-            txt(b.pickupCode.isEmpty ? '---' : b.pickupCode, 36, w: w8, font: F.mono, color: C.brand, spacing: 3.6),
+            // The code fades and grows in the moment the stall accepts and it arrives.
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 450),
+              switchInCurve: Curves.easeOutBack,
+              transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: ScaleTransition(alignment: Alignment.centerLeft, scale: Tween(begin: 0.7, end: 1.0).animate(anim), child: child)),
+              child: KeyedSubtree(key: ValueKey('code-${b.pickupCode}'), child: txt(b.pickupCode.isEmpty ? '---' : b.pickupCode, 36, w: w8, font: F.mono, color: C.brand, spacing: 3.6)),
+            ),
           ]),
         ),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -174,7 +181,17 @@ class _BillCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: C.a(C.orange50, 0.5), border: const Border(bottom: BorderSide(color: C.orange100))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          codeBox,
+          if ((isWaiting || isAccepted) && !isCompleted && !isRefunded && !isExpired) ...[
+            OrderStatusProgress(step: isReady ? 2 : isAccepted ? 1 : 0),
+            const SizedBox(height: 12),
+          ],
+          // Waiting message -> pickup code: a soft cross-fade instead of a jump.
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 400),
+            reverseDuration: const Duration(milliseconds: 150),
+            transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: SizeTransition(sizeFactor: anim, alignment: Alignment.topCenter, child: child)),
+            child: KeyedSubtree(key: ValueKey(isWaiting ? 'waiting' : isRefunded || isExpired ? 'closed' : 'code'), child: codeBox),
+          ),
           if (isAccepted && !isCompleted)
             Container(
               margin: const EdgeInsets.only(top: 8),

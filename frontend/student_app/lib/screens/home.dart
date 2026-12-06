@@ -10,6 +10,7 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../state/models.dart';
 import '../ui/icons.dart';
+import '../ui/motion.dart';
 import '../ui/theme.dart';
 
 /// Soft warm shadow for the white cards (the mockup's `shadow-soft`).
@@ -645,12 +646,17 @@ class _StudentHomeState extends State<StudentHome> {
                 )
               : soldOut
                   ? SizedBox(key: const ValueKey('soldout'), width: 30, child: Center(child: txt('—', 12, w: w7, color: C.slate300)))
-                  : Tap(
+                  : Builder(
                       key: const ValueKey('add'),
+                      builder: (btn) => Tap(
                       scale: 0.88,
                       onTap: () {
                         final reason = s.addToCart(p);
-                        if (reason != null) showAlert(context, reason);
+                        if (reason != null) {
+                          showAlert(context, reason);
+                        } else {
+                          flyToCart(btn, _flyArt(p));
+                        }
                       },
                       child: Container(
                         width: 30, height: 30,
@@ -659,10 +665,16 @@ class _StudentHomeState extends State<StudentHome> {
                         child: const LIcon('Plus', size: 15, color: C.brand, strokeWidth: 3),
                       ),
                     ),
+                    ),
         ),
       ]),
     );
   }
+
+  /// The small picture that flies to the cart: the food photo when there is one, else its emoji.
+  Widget _flyArt(Product p) => p.imageUrl == null
+      ? Text(foodEmoji(p.name), style: const TextStyle(fontSize: 18))
+      : Image.network(p.imageUrl!, width: 34, height: 34, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Text(foodEmoji(p.name), style: const TextStyle(fontSize: 18)));
 
   Widget _miniBtn(String icon, Color bg, Color fg, VoidCallback onTap) => Tap(
         scale: 0.85,
@@ -1135,7 +1147,20 @@ class FloatingCartBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final count = s.cartItemCount;
-    if (count == 0) return const SizedBox.shrink();
+    // Slides up and fades in when the first item is added, and back out when the cart empties.
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      switchInCurve: Curves.easeOutBack,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, anim) => FadeTransition(
+        opacity: anim,
+        child: SlideTransition(position: Tween(begin: const Offset(0, 0.6), end: Offset.zero).animate(anim), child: child),
+      ),
+      child: count == 0 ? const SizedBox.shrink(key: ValueKey('empty')) : KeyedSubtree(key: const ValueKey('bar'), child: _bar(context, s, count)),
+    );
+  }
+
+  Widget _bar(BuildContext context, AppState s, int count) {
     final total = s.cart.fold<double>(0, (sum, l) => sum + (s.productById(l.productId)?.price ?? 0) * l.quantity);
     final current = s.canteenById(s.selectedCanteenId) ?? s.canteens.first;
     return Center(

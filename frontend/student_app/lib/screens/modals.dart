@@ -7,6 +7,7 @@ import '../payments/payment_mode.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../ui/icons.dart';
+import '../ui/motion.dart';
 import '../ui/theme.dart';
 
 /// Dimmed backdrop (`fixed inset-0 bg-black/60`), content at the bottom (sheet) or centre.
@@ -18,10 +19,23 @@ class Backdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Stack(children: [
-      Positioned.fill(child: GestureDetector(onTap: onTapOutside, child: Container(color: C.a(Colors.black, 0.6)))),
+      Positioned.fill(
+        child: GestureDetector(
+          onTap: onTapOutside,
+          // The dim layer fades in while the sheet slides up (or the dialog grows in).
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 0.6),
+            duration: const Duration(milliseconds: 260),
+            builder: (_, a, __) => Container(color: C.a(Colors.black, a)),
+          ),
+        ),
+      ),
       Align(
         alignment: bottomSheet ? Alignment.bottomCenter : Alignment.center,
-        child: Padding(padding: bottomSheet ? EdgeInsets.zero : const EdgeInsets.all(16), child: child),
+        child: Padding(
+          padding: bottomSheet ? EdgeInsets.zero : const EdgeInsets.all(16),
+          child: EntranceMotion(fromBottom: bottomSheet, child: child),
+        ),
       ),
     ]);
   }

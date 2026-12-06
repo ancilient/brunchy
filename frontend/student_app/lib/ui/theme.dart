@@ -56,7 +56,7 @@ const w4 = FontWeight.w400, w5 = FontWeight.w500, w6 = FontWeight.w600, w7 = Fon
 
 /// Tappable box with a press-shrink like `active:scale-[0.98]`.
 class Tap extends StatefulWidget {
-  const Tap({super.key, required this.child, this.onTap, this.scale = 0.98});
+  const Tap({super.key, required this.child, this.onTap, this.scale = 0.97});
   final Widget child;
   final VoidCallback? onTap;
   final double scale;
@@ -74,7 +74,13 @@ class _TapState extends State<Tap> {
       onTapDown: widget.onTap == null ? null : (_) => setState(() => _down = true),
       onTapUp: (_) => setState(() => _down = false),
       onTapCancel: () => setState(() => _down = false),
-      child: AnimatedScale(scale: _down ? widget.scale : 1.0, duration: const Duration(milliseconds: 100), child: widget.child),
+      child: AnimatedScale(
+        scale: _down ? widget.scale : 1.0,
+        // Presses in quickly, then springs back with a tiny overshoot.
+        duration: Duration(milliseconds: _down ? 90 : 220),
+        curve: _down ? Curves.easeOut : Curves.easeOutBack,
+        child: widget.child,
+      ),
     );
   }
 }
