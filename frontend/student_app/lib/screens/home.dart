@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../state/models.dart';
 import '../ui/icons.dart';
 import '../ui/motion.dart';
+import '../ui/states.dart';
 import '../ui/theme.dart';
 
 /// Soft warm shadow for the white cards (the mockup's `shadow-soft`).
@@ -120,6 +121,36 @@ class _StudentHomeState extends State<StudentHome> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _statusRow(current, canteenOpen),
             const SizedBox(height: 14),
+            // Offline / closed notices slide in above the content instead of leaving the student guessing.
+            AnimatedSize(
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (s.menuOffline)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SoftBanner(
+                      icon: 'AlertCircle',
+                      tone: C.slate600,
+                      title: "You're offline",
+                      line: s.menuFromServer ? 'Showing the last menu we saved. Prices and stock may have changed.' : 'Connect to the internet to see the live menu.',
+                      actionLabel: s.menuRefreshing ? 'Trying…' : 'Retry',
+                      onAction: s.menuRefreshing ? null : () => s.refreshMenu(),
+                    ),
+                  ),
+                if (!canteenOpen && !s.menuOffline)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: SoftBanner(
+                      icon: 'Clock',
+                      tone: C.amber600,
+                      title: 'The canteen is closed right now',
+                      line: 'Have a look at the menu. Ordering opens when the kitchens do.',
+                    ),
+                  ),
+              ]),
+            ),
             // Hero and pass step aside while searching, so results come straight up under the search box.
             AnimatedSize(
               duration: const Duration(milliseconds: 280),
@@ -154,7 +185,15 @@ class _StudentHomeState extends State<StudentHome> {
                   child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(anim), alignment: Alignment.topCenter, child: child),
                 ),
                 layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topCenter, children: [...prev, if (cur != null) cur]),
-                child: openStall == null
+                child: !s.menuFromServer && s.menuRefreshing
+                    // First load with nothing saved yet: shimmering placeholders instead of a spinner.
+                    ? const KeyedSubtree(
+                        key: ValueKey('skeleton'),
+                        child: SkeletonScope(
+                          child: Column(children: [SkeletonStallCard(), SizedBox(height: 14), SkeletonStallCard(), SizedBox(height: 14), SkeletonStallCard()]),
+                        ),
+                      )
+                    : openStall == null
                     ? KeyedSubtree(key: const ValueKey('deck'), child: _deckOverview(stalls, menu, canteenOpen))
                     : KeyedSubtree(key: const ValueKey('rail'), child: _railView(context, s, stalls, openStall, menu, canteenOpen)),
               ),
@@ -276,7 +315,7 @@ class _StudentHomeState extends State<StudentHome> {
           width: 64, height: 64,
           decoration: BoxDecoration(color: C.cream, shape: BoxShape.circle, border: Border.all(color: C.amber100)),
           alignment: Alignment.center,
-          child: const Text('🔍', style: TextStyle(fontSize: 28)),
+          child: const LIcon('Search', size: 26, color: C.amber600),
         ),
         const SizedBox(height: 12),
         txt(query == null ? 'Nothing on the menu yet' : 'No dishes match "$query"', 14, w: w7, font: F.display, align: TextAlign.center),
@@ -593,6 +632,9 @@ class _StudentHomeState extends State<StudentHome> {
                     width: 42,
                     height: 42,
                     fit: BoxFit.cover,
+                    // A shimmering tile while the photo downloads, then the photo fades in.
+                    loadingBuilder: (_, child, progress) => progress == null ? child : const SkeletonScope(child: SkeletonBox(width: 42, height: 42, radius: 12)),
+                    frameBuilder: (_, child, frame, sync) => sync ? child : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 250), child: child),
                     errorBuilder: (_, __, ___) => Text(foodEmoji(p.name), style: const TextStyle(fontSize: 21)),
                   ),
           ),

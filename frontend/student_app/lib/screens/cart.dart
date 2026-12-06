@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../state/models.dart';
 import '../ui/ad_slot.dart';
 import '../ui/icons.dart';
+import '../ui/states.dart';
 import '../ui/theme.dart';
 
 /// The three pickup times as a wallet-style card stack: the other two show their title strip on top, the chosen
@@ -188,19 +189,13 @@ class CartScreen extends StatelessWidget {
               ]),
             ),
             if (s.cart.isEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 80),
-                decoration: _card,
-                child: Column(children: [
-                  Container(width: 64, height: 64, decoration: const BoxDecoration(color: C.cream, shape: BoxShape.circle),
-                      child: const Center(child: LIcon('Store', size: 32, color: C.brand))),
-                  const SizedBox(height: 12),
-                  txt('Your Cart is Empty', 16, w: w7, color: C.slate800),
-                  const SizedBox(height: 4),
-                  txt('Choose freshly prepared burgers, juices and hot meals from your canteen!', 12, color: C.slate500, align: TextAlign.center),
-                  const SizedBox(height: 20),
-                  GradientButton(onTap: onBackToMenu, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10), child: txt('Browse Menu', 12, w: w7, color: Colors.white)),
-                ]),
+              FriendlyEmpty(
+                icon: 'ShoppingBag',
+                title: 'Your cart is empty',
+                line: 'Hungry? Pick something fresh from your canteen and it will wait for you here.',
+                buttonLabel: 'Browse Menu',
+                onButton: onBackToMenu,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
               )
             else ...[
               // Pre-order pickup time: a stack of cards, the chosen one in front

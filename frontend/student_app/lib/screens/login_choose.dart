@@ -9,6 +9,7 @@ import '../state/app_scope.dart';
 import '../state/models.dart';
 import '../state/terms.dart';
 import '../ui/icons.dart';
+import '../ui/states.dart';
 import '../ui/theme.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -153,9 +154,15 @@ class LoginScreenState extends State<LoginScreen> {
               txt('Skip the canteen queue · Order in 30 seconds', 12, color: C.slate500, align: TextAlign.center),
               const SizedBox(height: 28),
               if (_loadingOptions)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Center(child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(color: C.brand, strokeWidth: 3))),
+                // Sign-in options are loading: the shapes of what is coming (checkbox, Google button, hint).
+                const SkeletonScope(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [SkeletonBox(width: 18, height: 18, radius: 5), SizedBox(width: 10), SkeletonBox(width: 190, height: 12)]),
+                    SizedBox(height: 14),
+                    SkeletonBox(height: 48, radius: 16),
+                    SizedBox(height: 10),
+                    Center(child: SkeletonBox(width: 230, height: 10)),
+                  ]),
                 )
               else if (_optionsError != null) ...[
                 txt(_optionsError!, 12, color: C.rose600, align: TextAlign.center),

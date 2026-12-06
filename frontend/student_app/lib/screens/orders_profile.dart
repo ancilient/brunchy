@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../state/models.dart';
 import '../ui/icons.dart';
 import '../ui/motion.dart';
+import '../ui/states.dart';
 import '../ui/theme.dart';
 
 class OrdersPage extends StatelessWidget {
@@ -54,20 +55,17 @@ class OrdersPage extends StatelessWidget {
                 ),
               ]),
             ),
-            if (bills.isEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 80),
-                decoration: card(border: C.a(C.amber200, 0.6)),
-                child: Column(children: [
-                  Container(width: 64, height: 64, decoration: const BoxDecoration(color: C.cream, shape: BoxShape.circle),
-                      child: const Center(child: LIcon('ShoppingBag', size: 32, color: C.brand))),
-                  const SizedBox(height: 12),
-                  txt('No Orders Yet', 16, w: w7, color: C.slate800),
-                  const SizedBox(height: 4),
-                  txt('Order from the canteen to receive your 3-digit pickup code!', 12, color: C.slate500, align: TextAlign.center),
-                  const SizedBox(height: 20),
-                  GradientButton(onTap: onBackToMenu, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10), child: txt('Explore Menu', 12, w: w7, color: Colors.white)),
-                ]),
+            if (bills.isEmpty && !s.ordersLoaded)
+              // Orders are still on their way from the server: placeholders, not a "no orders" message.
+              const SkeletonScope(child: Column(children: [SkeletonBillCard(), SizedBox(height: 16), SkeletonBillCard()]))
+            else if (bills.isEmpty)
+              FriendlyEmpty(
+                icon: 'FileText',
+                title: 'No orders yet',
+                line: 'Order from the canteen and your 3-digit pickup code will show up right here.',
+                buttonLabel: 'Explore Menu',
+                onButton: onBackToMenu,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
               )
             else
               for (final b in bills) Padding(padding: const EdgeInsets.only(bottom: 16), child: _BillCard(bill: b)),

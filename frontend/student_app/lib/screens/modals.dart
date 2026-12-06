@@ -8,6 +8,7 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../ui/icons.dart';
 import '../ui/motion.dart';
+import '../ui/states.dart';
 import '../ui/theme.dart';
 
 /// Dimmed backdrop (`fixed inset-0 bg-black/60`), content at the bottom (sheet) or centre.
@@ -81,15 +82,21 @@ class PaySheetState extends State<PaySheet> {
     return true;
   }
 
+  /// Why the last payment attempt failed; shown calmly inside the sheet with a retry, instead of a popup.
+  String? _error;
+
   Future<void> _payWithRazorpay() async {
-    setState(() => _verifying = true);
+    setState(() {
+      _verifying = true;
+      _error = null;
+    });
     try {
       final id = await AppScope.read(context).completeRazorpayPayment();
       if (id != null) widget.onPaymentSuccess(id);
     } on ApiException catch (e) {
-      if (mounted) showAlert(context, e.message);
+      if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) showAlert(context, 'Payment could not be verified. Please retry.');
+      if (mounted) setState(() => _error = 'Payment could not be verified. Please retry.');
     } finally {
       if (mounted) setState(() => _verifying = false);
     }
@@ -154,11 +161,26 @@ class PaySheetState extends State<PaySheet> {
                 txt('Hold expires in $mins:$secs', 11, w: w6, color: C.brand),
               ]),
             ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutCubic,
+              child: _error == null
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: SoftBanner(
+                        icon: 'AlertCircle',
+                        tone: C.rose600,
+                        title: "Payment didn't go through",
+                        line: '$_error Your items stay held until the timer above runs out.',
+                      ),
+                    ),
+            ),
             const SizedBox(height: 20),
             GradientButton(
               onTap: _payWithRazorpay,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              child: txt('Pay ₹${fmtNum(order.total)} with Razorpay', 14, w: w7, color: Colors.white, align: TextAlign.center),
+              child: txt(_error == null ? 'Pay ₹${fmtNum(order.total)} with Razorpay' : 'Try again · Pay ₹${fmtNum(order.total)}', 14, w: w7, color: Colors.white, align: TextAlign.center),
             ),
             const SizedBox(height: 16),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
