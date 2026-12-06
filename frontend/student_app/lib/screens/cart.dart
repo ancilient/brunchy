@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../state/models.dart';
 import '../ui/ad_slot.dart';
 import '../ui/icons.dart';
+import '../ui/playful.dart';
 import '../ui/states.dart';
 import '../ui/theme.dart';
 
@@ -192,11 +193,12 @@ class CartScreen extends StatelessWidget {
             if (s.cart.isEmpty)
               FriendlyEmpty(
                 icon: 'ShoppingBag',
-                title: 'Your cart is empty',
-                line: 'Hungry? Pick something fresh from your canteen and it will wait for you here.',
+                art: const PlayfulArt(ArtKind.tiffin),
+                title: 'Your tiffin is empty',
+                line: "Nothing packed yet. Pick something tasty from a stall and we'll fill it up.",
                 buttonLabel: 'Browse Menu',
                 onButton: onBackToMenu,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               )
             else ...[
               // Pre-order pickup time: a stack of cards, the chosen one in front

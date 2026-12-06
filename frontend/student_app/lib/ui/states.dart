@@ -144,6 +144,7 @@ class FriendlyEmpty extends StatelessWidget {
     this.onButton,
     this.tone = C.amber500,
     this.padding = const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
+    this.art,
   });
   final String icon;
   final String title;
@@ -152,6 +153,9 @@ class FriendlyEmpty extends StatelessWidget {
   final VoidCallback? onButton;
   final Color tone;
   final EdgeInsets padding;
+
+  /// A playful animated character (see playful.dart) shown instead of the icon disc.
+  final Widget? art;
 
   @override
   Widget build(BuildContext context) {
@@ -163,6 +167,15 @@ class FriendlyEmpty extends StatelessWidget {
         boxShadow: C.softShadow(),
       ),
       child: Column(children: [
+        if (art != null)
+          SizedBox(
+            height: 176,
+            child: Stack(alignment: Alignment.center, children: [
+              Container(width: 160, height: 160, decoration: const BoxDecoration(shape: BoxShape.circle, color: C.cream)),
+              art!,
+            ]),
+          )
+        else
         // A solid honey disc on a pale honey halo: clearly visible on white, like the "food is ready" bell.
         Container(
           width: 116,
@@ -195,13 +208,16 @@ class FriendlyEmpty extends StatelessWidget {
 
 /// Slim notice at the top of Home: offline (with Retry) or canteen closed.
 class SoftBanner extends StatelessWidget {
-  const SoftBanner({super.key, required this.icon, required this.title, required this.line, required this.tone, this.actionLabel, this.onAction});
+  const SoftBanner({super.key, required this.icon, required this.title, required this.line, required this.tone, this.actionLabel, this.onAction, this.art});
   final String icon;
   final String title;
   final String line;
   final Color tone;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// A small playful character shown instead of the icon tile.
+  final Widget? art;
 
   @override
   Widget build(BuildContext context) {
@@ -213,6 +229,15 @@ class SoftBanner extends StatelessWidget {
         boxShadow: [BoxShadow(color: C.a(Colors.black, 0.05), blurRadius: 14, offset: const Offset(0, 4))],
       ),
       child: Row(children: [
+        if (art != null)
+          Container(
+            width: 84,
+            height: 84,
+            decoration: const BoxDecoration(color: C.cream, shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: art,
+          )
+        else
         Container(
           width: 38,
           height: 38,
@@ -223,9 +248,9 @@ class SoftBanner extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            txt(title, 12.5, w: w7, color: C.slate800),
+            txt(title, art != null ? 14 : 12.5, w: w7, color: C.slate800),
             const SizedBox(height: 2),
-            txt(line, 11, color: C.slate500, height: 1.35),
+            txt(line, art != null ? 11.5 : 11, color: C.slate500, height: 1.35),
           ]),
         ),
         if (actionLabel != null) ...[
