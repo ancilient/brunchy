@@ -411,22 +411,19 @@ class _StudentHomeState extends State<StudentHome> {
   }
 
   Widget _emptyState(String? query) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: _softShadow),
-      child: Column(children: [
-        Container(
-          width: 64, height: 64,
-          decoration: BoxDecoration(color: C.cream, shape: BoxShape.circle),
-          alignment: Alignment.center,
-          child: const LIcon('Search', size: 26, color: C.amber600),
-        ),
-        const SizedBox(height: 12),
-        txt(query == null ? 'Nothing on the menu yet' : 'No dishes match "$query"', 14, w: w7, font: F.display, align: TextAlign.center),
-        const SizedBox(height: 4),
-        txt(query == null ? 'Check back a little later, stalls are still setting up.' : 'Try another name, like "chai" or "burger".', 12, color: C.slate500, align: TextAlign.center),
-      ]),
-    );
+    return query == null
+        ? const FriendlyEmpty(
+            icon: 'UtensilsCrossed',
+            title: 'Nothing on the menu yet',
+            line: 'Check back a little later, the stalls are still setting up.',
+          )
+        : FriendlyEmpty(
+            icon: 'Search',
+            title: 'No dishes match "$query"',
+            line: 'Try another name, like "chai" or "burger".',
+            buttonLabel: 'Clear search',
+            onButton: () => _search.clear(),
+          );
   }
 
   // ---------------- station deck ----------------

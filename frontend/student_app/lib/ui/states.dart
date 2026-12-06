@@ -160,30 +160,33 @@ class FriendlyEmpty extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: C.a(Colors.black, 0.05), blurRadius: 18, offset: const Offset(0, 6))],
+        boxShadow: C.softShadow(),
       ),
       child: Column(children: [
-        // Two soft rings behind the icon read as a small illustration rather than a bare symbol.
+        // A solid honey disc on a pale honey halo: clearly visible on white, like the "food is ready" bell.
         Container(
-          width: 96,
-          height: 96,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: C.a(tone, 0.08)),
+          width: 116,
+          height: 116,
+          decoration: const BoxDecoration(shape: BoxShape.circle, color: C.amber100),
           alignment: Alignment.center,
           child: Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: C.a(tone, 0.16)),
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: tone, boxShadow: C.softShadow(0.18)),
             alignment: Alignment.center,
-            child: LIcon(icon, size: 28, color: tone),
+            child: LIcon(icon, size: 34, color: C.espresso, strokeWidth: 2.2),
           ),
         ),
-        const SizedBox(height: 16),
-        txt(title, 16, w: w7, font: F.display, color: C.slate800, align: TextAlign.center),
-        const SizedBox(height: 6),
-        txt(line, 12, color: C.slate500, align: TextAlign.center, height: 1.5),
+        const SizedBox(height: 18),
+        txt(title, 18, w: w7, font: F.display, color: C.espresso, align: TextAlign.center),
+        const SizedBox(height: 8),
+        txt(line, 13, color: C.slate600, align: TextAlign.center, height: 1.5),
         if (buttonLabel != null && onButton != null) ...[
-          const SizedBox(height: 20),
-          GradientButton(onTap: onButton, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11), child: txt(buttonLabel!, 12, w: w7, color: C.espresso)),
+          const SizedBox(height: 22),
+          SizedBox(
+            width: double.infinity,
+            child: GradientButton(onTap: onButton, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14), child: txt(buttonLabel!, 14, w: w7, color: C.espresso)),
+          ),
         ],
       ]),
     );
