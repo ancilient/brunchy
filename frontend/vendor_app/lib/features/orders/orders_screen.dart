@@ -363,15 +363,21 @@ class _BatchActionBar extends StatelessWidget {
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                minimumSize: const Size(0, 36),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                minimumSize: const Size(0, AppSpacing.ctaHeight),
+                shape: RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.circular(AppSpacing.radiusMd)),
+                elevation: 3,
+                shadowColor: AppColors.shadow,
               ),
-              icon: const Icon(Icons.local_fire_department,
-                  size: 16, color: Colors.white),
-              label: Text('FIRE $batchName',
-                  style: const TextStyle(
-                      fontSize: 12,
+              icon: const Icon(Icons.check_circle,
+                  size: 18, color: Colors.white),
+              label: const Text('Accept All Orders',
+                  style: TextStyle(
+                      fontSize: 15,
                       fontWeight: FontWeight.bold,
                       color: Colors.white)),
               onPressed: () async {
