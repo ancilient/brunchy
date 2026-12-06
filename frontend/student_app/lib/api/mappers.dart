@@ -85,6 +85,7 @@ StallBill billFromApi(Map<String, dynamic> j) {
     status: status,
     estimatedTimeMins: (accepted != null && eta != null) ? eta.difference(accepted).inMinutes.clamp(1, 120) : 5,
     estimatedReadyTime: eta == null ? null : formatTime2Digit(eta),
+    estimatedReadyAt: eta,
     createdAt: created,
     cancelReason: _reasonText[j['cancelReason']] ?? j['cancelReason'] as String?,
     isBlurredSealed: status == 'completed',

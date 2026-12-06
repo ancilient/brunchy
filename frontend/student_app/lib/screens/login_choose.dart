@@ -145,7 +145,7 @@ class LoginScreenState extends State<LoginScreen> {
           constraints: const BoxConstraints(maxWidth: 384),
           child: Container(
             padding: const EdgeInsets.all(24),
-            decoration: card(border: C.amber100, shadow: [BoxShadow(color: C.a(const Color(0xFF451A03), 0.05), blurRadius: 25, offset: const Offset(0, 20))]),
+            decoration: card(shadow: C.softShadow(0.08)),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Center(child: brandLogo(84)),
               const SizedBox(height: 12),
@@ -167,7 +167,7 @@ class LoginScreenState extends State<LoginScreen> {
               else if (_optionsError != null) ...[
                 txt(_optionsError!, 12, color: C.rose600, align: TextAlign.center),
                 const SizedBox(height: 12),
-                GradientButton(onTap: _loadOptions, child: txt('Try again', 12, w: w7, color: Colors.white)),
+                GradientButton(onTap: _loadOptions, child: txt('Try again', 12, w: w7, color: C.espresso)),
               ] else ...[
                 _termsCheckbox(),
                 const SizedBox(height: 14),
@@ -179,7 +179,7 @@ class LoginScreenState extends State<LoginScreen> {
                     opacity: _agreed ? 1 : 0.45,
                     child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.slate200)),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: C.softShadow()),
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       const _GoogleG(),
                       const SizedBox(width: 12),
@@ -198,7 +198,7 @@ class LoginScreenState extends State<LoginScreen> {
                     onTap: _busy || !_agreed ? null : () => _run(() => AppScope.read(context).devLogin()),
                     child: Container(
                       padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: C.amber50, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.a(C.amber200, 0.8))),
+                      decoration: BoxDecoration(color: C.amber50, borderRadius: BorderRadius.circular(16)),
                       child: Column(children: [
                         txt('Continue as Demo Student', 12, w: w7, color: C.amber800, align: TextAlign.center),
                         const SizedBox(height: 2),
@@ -271,7 +271,7 @@ class ChooseCanteenScreen extends StatelessWidget {
       onTap: () => _select(context, c.id),
       child: Container(
         padding: const EdgeInsets.all(20),
-        decoration: card(border: C.a(C.amber200, 0.8), borderWidth: 2, shadow: [BoxShadow(color: C.a(const Color(0xFF451A03), 0.05), blurRadius: 15, offset: const Offset(0, 10))]),
+        decoration: card(shadow: C.softShadow(0.08)),
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -430,14 +430,14 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> with TickerProv
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: C.a(C.orange500, 0.3),
+                              color: C.a(C.espresso, 0.22),
                               blurRadius: 28,
                               offset: const Offset(0, 12),
                             )
                           ],
                         ),
                         alignment: Alignment.center,
-                        child: const LIcon('Check', size: 44, color: Colors.white, strokeWidth: 3),
+                        child: const LIcon('Check', size: 44, color: C.espresso, strokeWidth: 3),
                       ),
                     ),
                     const SizedBox(height: 28),
@@ -462,37 +462,32 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> with TickerProv
                     const SizedBox(height: 32),
                     _rise(
                       _step(0.45, 0.9),
+                      // A Tamil Nadu breakfast photo behind the welcome line (no sparkle icon).
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: C.a(C.amber200, 0.7)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: C.a(const Color(0xFFD7BE96), 0.22),
-                              blurRadius: 18,
-                              offset: const Offset(0, 8),
-                            )
-                          ],
-                        ),
-                        child: Column(children: [
-                          Container(
-                            width: 36,
-                            height: 36,
+                        height: 160,
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), color: C.espresso, boxShadow: C.softShadow(0.16)),
+                        child: Stack(fit: StackFit.expand, children: [
+                          Image.asset('assets/brand/tamil_breakfast.jpg', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+                          DecoratedBox(
                             decoration: BoxDecoration(
-                              color: C.orange50,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: C.orange200),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [C.a(C.espresso, 0.0), C.a(C.espresso, 0.35), C.a(C.espresso, 0.88)],
+                                stops: const [0.25, 0.55, 1.0],
+                              ),
                             ),
-                            alignment: Alignment.center,
-                            child: const LIcon('Sparkles', size: 16, color: C.brand),
                           ),
-                          const SizedBox(height: 12),
-                          txt(_quote.$1, 16, w: w7, font: F.display, align: TextAlign.center, color: C.slate800),
-                          const SizedBox(height: 6),
-                          txt(_quote.$2, 12, color: C.slate500, align: TextAlign.center, height: 1.45),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                            child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                              txt(_quote.$1, 15, w: w7, font: F.display, align: TextAlign.center, color: Colors.white),
+                              const SizedBox(height: 4),
+                              txt(_quote.$2, 11.5, color: C.a(Colors.white, 0.88), align: TextAlign.center, height: 1.4),
+                            ]),
+                          ),
                         ]),
                       ),
                     ),
@@ -504,9 +499,9 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> with TickerProv
                           onTap: _leave,
                           padding: const EdgeInsets.symmetric(vertical: 15),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            txt("Let's eat", 14, w: w7, color: Colors.white),
+                            txt("Let's eat", 14, w: w7, color: C.espresso),
                             const SizedBox(width: 8),
-                            const LIcon('ArrowRight', size: 16, color: Colors.white),
+                            const LIcon('ArrowRight', size: 16, color: C.espresso),
                           ]),
                         ),
                         const SizedBox(height: 16),

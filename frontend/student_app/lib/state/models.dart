@@ -121,7 +121,7 @@ class StallBill {
     required this.stallOrderId, required this.orderId, required this.stallId, required this.canteenId,
     required this.stallName, required this.billPrefix, this.billNo = '', this.pickupCode = '',
     required this.subtotal, required this.tax, required this.total, required this.status,
-    required this.estimatedTimeMins, this.estimatedReadyTime, required this.createdAt,
+    required this.estimatedTimeMins, this.estimatedReadyTime, this.estimatedReadyAt, required this.createdAt,
     this.cancelReason, this.isBlurredSealed = false, required this.items,
     this.platformFee = 0, this.convenienceFee = 0, this.refundedAmount = 0, this.orderCode = '',
   });
@@ -152,6 +152,8 @@ class StallBill {
   String status;
   int estimatedTimeMins;
   String? estimatedReadyTime;
+  /// When the stall expects it to be ready (drives the live countdown). Null until accepted.
+  DateTime? estimatedReadyAt;
   DateTime createdAt;
   String? cancelReason;
   bool isBlurredSealed;

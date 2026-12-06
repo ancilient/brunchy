@@ -20,9 +20,9 @@ class _BreakSlotStack extends StatelessWidget {
   static const _full = 116.0; // height of every card
   static const _slots = [
     // id, title, line, icon, gradient
-    ('now', 'Now', 'Cook immediately', 'Flame', [C.brandLight, C.brand]),
-    ('15_min_break', '15-min Break', 'Ready for short break', 'Clock', [C.amber500, C.amber700]),
-    ('1_hour_break', '1-Hour Break', 'Ready for lunch time', 'UtensilsCrossed', [C.slate700, C.slate900]),
+    ('now', 'Now', 'Cook immediately', 'Flame', [C.honeySoft, C.honey]),
+    ('15_min_break', '15-min Break', 'Ready for short break', 'Clock', [C.caramel, C.cocoa]),
+    ('1_hour_break', '1-Hour Break', 'Ready for lunch time', 'UtensilsCrossed', [C.cocoa, C.espresso]),
   ];
 
   @override
@@ -51,6 +51,8 @@ class _BreakSlotStack extends StatelessWidget {
 
   Widget _card((String, String, String, String, List<Color>) slot, bool isFront) {
     final (id, title, line, icon, colors) = slot;
+    // Brown text on the honey card, white on the brown ones.
+    final fg = colors.first.computeLuminance() > 0.5 ? C.espresso : Colors.white;
     return Tap(
       scale: isFront ? 1 : 0.98,
       onTap: () => onSelect(id),
@@ -60,34 +62,33 @@ class _BreakSlotStack extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
           gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-          border: Border.all(color: C.a(Colors.white, 0.14)),
           boxShadow: [BoxShadow(color: C.a(Colors.black, isFront ? 0.18 : 0.12), blurRadius: 18, offset: const Offset(0, -4), spreadRadius: -6)],
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(clipBehavior: Clip.none, children: [
           // large faint icon in the corner of the front card
-          Positioned(right: -6, bottom: -18, child: Opacity(opacity: isFront ? 0.14 : 0, child: LIcon(icon, size: 84, color: Colors.white, strokeWidth: 1.6))),
+          Positioned(right: -6, bottom: -18, child: Opacity(opacity: isFront ? 0.14 : 0, child: LIcon(icon, size: 84, color: fg, strokeWidth: 1.6))),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Container(
                 width: 28, height: 28,
-                decoration: BoxDecoration(color: C.a(Colors.white, 0.2), borderRadius: BorderRadius.circular(9)),
+                decoration: BoxDecoration(color: C.a(fg, 0.2), borderRadius: BorderRadius.circular(9)),
                 alignment: Alignment.center,
-                child: LIcon(icon, size: 15, color: Colors.white, strokeWidth: 2.3),
+                child: LIcon(icon, size: 15, color: fg, strokeWidth: 2.3),
               ),
               const SizedBox(width: 10),
-              Expanded(child: txt(title, 14, w: w7, color: Colors.white, font: F.display)),
+              Expanded(child: txt(title, 14, w: w7, color: fg, font: F.display)),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 child: isFront
                     ? Container(
                         key: const ValueKey('on'),
                         width: 22, height: 22,
-                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: fg == Colors.white ? Colors.white : C.espresso, shape: BoxShape.circle),
                         alignment: Alignment.center,
-                        child: LIcon('Check', size: 13, color: colors.last, strokeWidth: 3),
+                        child: LIcon('Check', size: 13, color: fg == Colors.white ? colors.last : C.honey, strokeWidth: 3),
                       )
-                    : KeyedSubtree(key: const ValueKey('off'), child: txt(line, 10, w: w5, color: C.a(Colors.white, 0.8))),
+                    : KeyedSubtree(key: const ValueKey('off'), child: txt(line, 10, w: w5, color: C.a(fg, 0.8))),
               ),
             ]),
             const Spacer(),
@@ -97,15 +98,15 @@ class _BreakSlotStack extends StatelessWidget {
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    txt('PICKUP', 9, w: w7, color: C.a(Colors.white, 0.65), spacing: 1.4),
+                    txt('PICKUP', 9, w: w7, color: C.a(fg, 0.65), spacing: 1.4),
                     const SizedBox(height: 2),
-                    txt(line, 15, w: w7, color: Colors.white),
+                    txt(line, 15, w: w7, color: fg),
                   ]),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: C.a(Colors.white, 0.18), borderRadius: BorderRadius.circular(99)),
-                  child: txt('SELECTED', 9, w: w8, color: Colors.white, spacing: 0.8),
+                  decoration: BoxDecoration(color: C.a(fg, 0.18), borderRadius: BorderRadius.circular(99)),
+                  child: txt('SELECTED', 9, w: w8, color: fg, spacing: 0.8),
                 ),
               ]),
             ),
@@ -258,9 +259,9 @@ class CartScreen extends StatelessWidget {
                 onTap: checkout,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  txt('Pay ₹${fmtNum(grandTotal)}', 14, w: w7, color: Colors.white),
+                  txt('Pay ₹${fmtNum(grandTotal)}', 14, w: w7, color: C.espresso),
                   const SizedBox(width: 8),
-                  const LIcon('ArrowRight', size: 16, color: Colors.white),
+                  const LIcon('ArrowRight', size: 16, color: C.espresso),
                 ]),
               ),
             ],
@@ -296,23 +297,14 @@ class CartScreen extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(border: divider ? const Border(bottom: BorderSide(color: C.slate100)) : null),
       child: Row(children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.cream, C.amber50]),
-          ),
-          alignment: Alignment.center,
-          child: Text(foodEmoji(p.name), style: const TextStyle(fontSize: 20)),
-        ),
+        foodImage(p.name, url: p.imageUrl, size: 44, radius: 12),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             txt(p.name, 12, w: w6, maxLines: 1),
             const SizedBox(height: 2),
             Row(children: [
-              dot(C.hex(stall.accentColor), 6),
+              dot(C.caramel, 6),
               const SizedBox(width: 4),
               Flexible(child: txt(stall.name, 10, color: C.slate500, maxLines: 1)),
             ]),

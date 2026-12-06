@@ -183,7 +183,7 @@ class FriendlyEmpty extends StatelessWidget {
         txt(line, 12, color: C.slate500, align: TextAlign.center, height: 1.5),
         if (buttonLabel != null && onButton != null) ...[
           const SizedBox(height: 20),
-          GradientButton(onTap: onButton, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11), child: txt(buttonLabel!, 12, w: w7, color: Colors.white)),
+          GradientButton(onTap: onButton, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 11), child: txt(buttonLabel!, 12, w: w7, color: C.espresso)),
         ],
       ]),
     );

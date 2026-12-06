@@ -285,7 +285,7 @@ class _TickPainter extends CustomPainter {
     canvas.drawPath(
       metric.extractPath(0, metric.length * t),
       Paint()
-        ..color = Colors.white
+        ..color = C.espresso
         ..style = PaintingStyle.stroke
         ..strokeWidth = 7
         ..strokeCap = StrokeCap.round
