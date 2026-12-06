@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 // PayModal.tsx, CheckoutShortageModal.tsx, CanteenSelectorModal.tsx, CustomerCareModal.tsx
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,6 +8,8 @@ import '../payments/payment_mode.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../ui/icons.dart';
+import '../ui/motion.dart';
+import '../ui/states.dart';
 import '../ui/theme.dart';
 
 /// Dimmed backdrop (`fixed inset-0 bg-black/60`), content at the bottom (sheet) or centre.
@@ -18,10 +21,23 @@ class Backdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Stack(children: [
-      Positioned.fill(child: GestureDetector(onTap: onTapOutside, child: Container(color: C.a(Colors.black, 0.6)))),
+      Positioned.fill(
+        child: GestureDetector(
+          onTap: onTapOutside,
+          // The dim layer fades in while the sheet slides up (or the dialog grows in).
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 0.6),
+            duration: const Duration(milliseconds: 260),
+            builder: (_, a, __) => Container(color: C.a(Colors.black, a)),
+          ),
+        ),
+      ),
       Align(
         alignment: bottomSheet ? Alignment.bottomCenter : Alignment.center,
-        child: Padding(padding: bottomSheet ? EdgeInsets.zero : const EdgeInsets.all(16), child: child),
+        child: Padding(
+          padding: bottomSheet ? EdgeInsets.zero : const EdgeInsets.all(16),
+          child: EntranceMotion(fromBottom: bottomSheet, child: child),
+        ),
       ),
     ]);
   }
@@ -33,7 +49,6 @@ Widget _sheet(BuildContext context, Widget child) => Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: C.slate100),
         boxShadow: [BoxShadow(color: C.a(Colors.black, 0.25), blurRadius: 50, offset: const Offset(0, 25))],
       ),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -67,15 +82,21 @@ class PaySheetState extends State<PaySheet> {
     return true;
   }
 
+  /// Why the last payment attempt failed; shown calmly inside the sheet with a retry, instead of a popup.
+  String? _error;
+
   Future<void> _payWithRazorpay() async {
-    setState(() => _verifying = true);
+    setState(() {
+      _verifying = true;
+      _error = null;
+    });
     try {
       final id = await AppScope.read(context).completeRazorpayPayment();
       if (id != null) widget.onPaymentSuccess(id);
     } on ApiException catch (e) {
-      if (mounted) showAlert(context, e.message);
+      if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) showAlert(context, 'Payment could not be verified. Please retry.');
+      if (mounted) setState(() => _error = 'Payment could not be verified. Please retry.');
     } finally {
       if (mounted) setState(() => _verifying = false);
     }
@@ -130,7 +151,6 @@ class PaySheetState extends State<PaySheet> {
               decoration: BoxDecoration(
                 color: C.slate50,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: C.slate100),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 txt('Pay securely with Razorpay', 14, w: w7),
@@ -140,11 +160,26 @@ class PaySheetState extends State<PaySheet> {
                 txt('Hold expires in $mins:$secs', 11, w: w6, color: C.brand),
               ]),
             ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutCubic,
+              child: _error == null
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: SoftBanner(
+                        icon: 'AlertCircle',
+                        tone: C.rose600,
+                        title: "Payment didn't go through",
+                        line: '$_error Your items stay held until the timer above runs out.',
+                      ),
+                    ),
+            ),
             const SizedBox(height: 20),
             GradientButton(
               onTap: _payWithRazorpay,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              child: txt('Pay ₹${fmtNum(order.total)} with Razorpay', 14, w: w7, color: Colors.white, align: TextAlign.center),
+              child: txt(_error == null ? 'Pay ₹${fmtNum(order.total)} with Razorpay' : 'Try again · Pay ₹${fmtNum(order.total)}', 14, w: w7, color: C.espresso, align: TextAlign.center),
             ),
             const SizedBox(height: 16),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -194,7 +229,7 @@ class ShortageSheet extends StatelessWidget {
           Container(
             margin: const EdgeInsets.symmetric(vertical: 16),
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: C.a(C.amber50, 0.7), borderRadius: BorderRadius.circular(16), border: Border.all(color: C.a(C.amber200, 0.7))),
+            decoration: BoxDecoration(color: C.a(C.amber50, 0.7), borderRadius: BorderRadius.circular(16)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               txt('Only ${cur.available} ${cur.product.name} left', 16, w: w6),
               const SizedBox(height: 4),
@@ -258,7 +293,7 @@ class CanteenPicker extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: 448, maxHeight: MediaQuery.of(context).size.height * 0.85),
         child: Container(
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: C.slate100),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24),
               boxShadow: [BoxShadow(color: C.a(Colors.black, 0.25), blurRadius: 50, offset: const Offset(0, 25))]),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
@@ -533,7 +568,7 @@ class _CustomerCareModalState extends State<CustomerCareModal> {
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-            decoration: BoxDecoration(color: C.cream, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.a(C.amber200, 0.8))),
+            decoration: BoxDecoration(color: C.cream, borderRadius: BorderRadius.circular(16)),
             child: Column(children: [
               LIcon(icon, size: 18, color: C.brand),
               const SizedBox(height: 4),
@@ -601,7 +636,7 @@ class _CustomerCareModalState extends State<CustomerCareModal> {
                 height: 36,
                 decoration: BoxDecoration(gradient: canSend ? C.brandGradient : null, color: canSend ? null : C.slate200, shape: BoxShape.circle),
                 alignment: Alignment.center,
-                child: LIcon('Send', size: 15, color: canSend ? Colors.white : C.slate400),
+                child: LIcon('Send', size: 15, color: canSend ? C.espresso : C.slate400),
               ),
             ),
           ]),
@@ -773,6 +808,97 @@ class _PolicyModalState extends State<PolicyModal> {
           ),
         ),
       ]),
+    );
+  }
+}
+
+
+// ======================= Your food is ready =======================
+/// Slides up when a stall marks a bill Ready: a pulsing bell, the pickup code again, and one button.
+class FoodReadySheet extends StatelessWidget {
+  const FoodReadySheet({super.key, required this.code, required this.stallName, required this.onClose});
+  final String code;
+  final String stallName;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return SheetShell(
+      onClose: onClose,
+      builder: (close) => Column(mainAxisSize: MainAxisSize.min, children: [
+        const SizedBox(height: 4),
+        const _ReadyBell(),
+        const SizedBox(height: 18),
+        txt('Your food is ready!', 22, w: w8, color: C.espresso, font: F.display, align: TextAlign.center),
+        const SizedBox(height: 6),
+        txt('Head to the $stallName counter and say your code.', 13, color: C.slate600, align: TextAlign.center, height: 1.5),
+        const SizedBox(height: 16),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          for (final (i, d) in code.split('').indexed) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Container(
+              width: 52,
+              height: 60,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: C.espresso, borderRadius: BorderRadius.circular(14)),
+              child: txt(d, 32, w: w8, color: C.honey, font: F.display),
+            ),
+          ],
+        ]),
+        const SizedBox(height: 22),
+        GradientButton(
+          onTap: close,
+          padding: const EdgeInsets.symmetric(vertical: 15),
+          child: txt('Got it, on my way', 15, w: w7, color: C.espresso),
+        ),
+      ]),
+    );
+  }
+}
+
+class _ReadyBell extends StatefulWidget {
+  const _ReadyBell();
+  @override
+  State<_ReadyBell> createState() => _ReadyBellState();
+}
+
+class _ReadyBellState extends State<_ReadyBell> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 112,
+      height: 112,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) {
+          final t = _c.value;
+          return Stack(alignment: Alignment.center, children: [
+            Transform.scale(
+              scale: 1 + 0.3 * t,
+              child: Container(decoration: BoxDecoration(shape: BoxShape.circle, color: C.a(C.honeyLight, 0.7 * (1 - t)))),
+            ),
+            Container(width: 112, height: 112, decoration: const BoxDecoration(shape: BoxShape.circle, color: C.cream)),
+            Transform.rotate(
+              angle: 0.18 * math.sin(t * math.pi * 6) * (1 - t),
+              child: Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: C.honey, boxShadow: C.softShadow(0.2)),
+                alignment: Alignment.center,
+                child: const LIcon('Bell', size: 32, color: C.espresso),
+              ),
+            ),
+          ]);
+        },
+      ),
     );
   }
 }

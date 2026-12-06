@@ -13,7 +13,9 @@ import 'screens/orders_profile.dart';
 import 'screens/splash_header.dart';
 import 'state/app_scope.dart';
 import 'state/app_state.dart';
+import 'state/models.dart';
 import 'ui/icons.dart';
+import 'ui/motion.dart';
 import 'ui/responsive_frame.dart';
 import 'ui/theme.dart';
 
@@ -77,9 +79,12 @@ class _StudentAppShellState extends State<StudentAppShell> {
   bool _payOpen = false;
   bool _pickerOpen = false;
   bool _customerCareOpen = false;
+  bool _celebrate = false; // short "order placed" tick right after payment
   bool _welcome = false; // full-page "logged in" message right after a successful login
   String? _policy; // 'refund' | 'terms' | 'privacy'
   int _seenHoldExpired = 0;
+  final Map<int, String> _billStatus = {}; // last status seen per bill, to spot the moment one turns Ready
+  StallBill? _readyBill; // the bill whose "Your food is ready" pop-up is showing
   final _payKey = GlobalKey<PaySheetState>();
   final _loginKey = GlobalKey<LoginScreenState>();
 
@@ -93,6 +98,21 @@ class _StudentAppShellState extends State<StudentAppShell> {
       _tab = s.hasActiveOrder ? AppTab.orders : AppTab.home;
       _hasChosenCanteen = s.hasActiveOrder;
       _seenHoldExpired = s.holdExpiredCount;
+    }
+    // A stall just marked a bill Ready: slide up the "Your food is ready" pop-up once for it.
+    // Only a change seen live counts: bills that load already Ready (opening the app later) don't pop up.
+    final nowReady = <StallBill>[];
+    for (final b in s.getStudentBills()) {
+      final before = _billStatus[b.stallOrderId];
+      if (before != null && before != 'ready' && b.status == 'ready') nowReady.add(b);
+      _billStatus[b.stallOrderId] = b.status;
+    }
+    if (nowReady.isNotEmpty) {
+      if (s.currentUser.isLoggedIn) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _readyBill = nowReady.first);
+        });
+      }
     }
     // The 5-minute payment hold ran out: close the payment sheet and say why.
     if (s.holdExpiredCount != _seenHoldExpired) {
@@ -234,6 +254,7 @@ class _StudentAppShellState extends State<StudentAppShell> {
                 onPaymentSuccess: (_) => setState(() {
                   _payOpen = false;
                   _tab = AppTab.orders;
+                  _celebrate = true;
                 }),
               ),
             ),
@@ -241,6 +262,15 @@ class _StudentAppShellState extends State<StudentAppShell> {
           if (inMain && s.stockShortages.isNotEmpty) Positioned.fill(child: ShortageSheet(onSuccessProceed: _afterShortageResolved)),
           if (_customerCareOpen) Positioned.fill(child: CustomerCareModal(onClose: () => setState(() => _customerCareOpen = false))),
           if (_policy != null) Positioned.fill(child: PolicyModal(kind: _policy!, onClose: () => setState(() => _policy = null))),
+          if (_celebrate) Positioned.fill(child: OrderPlacedBurst(onDone: () => setState(() => _celebrate = false))),
+          if (inMain && _readyBill != null && !_celebrate)
+            Positioned.fill(
+              child: FoodReadySheet(
+                code: _readyBill!.pickupCode,
+                stallName: _readyBill!.stallName,
+                onClose: () => setState(() => _readyBill = null),
+              ),
+            ),
           if (_welcome && s.currentUser.isLoggedIn)
             Positioned.fill(child: LoginSuccessScreen(name: s.currentUser.name, onContinue: () => setState(() => _welcome = false))),
           if (_showSplash) Positioned.fill(child: SplashLogo(onFinish: () => setState(() => _showSplash = false))),
@@ -285,7 +315,11 @@ class _StudentAppShellState extends State<StudentAppShell> {
                   width: 60,
                   height: 32,
                   // No pill behind the active tab: the icon's colour and its little action mark it.
-                  child: Center(child: _DockIcon(icon: icon, active: active)),
+                  child: Center(
+                    child: t == AppTab.cart
+                        ? PopOnChange(key: cartTargetKey, value: null, trigger: cartLanded, amount: 0.25, child: _DockIcon(icon: icon, active: active))
+                        : _DockIcon(icon: icon, active: active),
+                  ),
                 ),
                 const SizedBox(height: 3),
                 TweenAnimationBuilder<Color?>(
@@ -299,11 +333,16 @@ class _StudentAppShellState extends State<StudentAppShell> {
               Positioned(
                 top: 2,
                 right: badgeRight,
-                child: Container(
-                  width: 16, height: 16,
-                  decoration: BoxDecoration(color: badgeColor, shape: BoxShape.circle),
-                  alignment: Alignment.center,
-                  child: txt('$badge', 9, w: w7, font: F.mono, color: Colors.white),
+                child: PopOnChange(
+                  value: badge,
+                  amount: 0.45,
+                  popOnMount: true,
+                  child: Container(
+                    width: 16, height: 16,
+                    decoration: BoxDecoration(color: badgeColor, shape: BoxShape.circle),
+                    alignment: Alignment.center,
+                    child: txt('$badge', 9, w: w7, font: F.mono, color: Colors.white),
+                  ),
                 ),
               ),
           ]),

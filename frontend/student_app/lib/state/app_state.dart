@@ -62,6 +62,12 @@ class AppState extends ChangeNotifier {
 
   /// True when the last menu refresh failed and the menu shown may be out of date.
   bool menuOffline = false;
+  /// True once the menu on screen came from the server (now or a saved copy), not the bundled demo menu.
+  bool menuFromServer = false;
+  /// True while the menu is being fetched from the server.
+  bool menuRefreshing = false;
+  /// True once the first orders request after opening the app has finished (success or not).
+  bool ordersLoaded = false;
 
   List<StockShortage> stockShortages = [];
   Order? activePendingOrder;
@@ -88,7 +94,8 @@ class AppState extends ChangeNotifier {
 
   void _init() {
     // Show something straight away: the last menu from the server, or the bundled demo menu on first start.
-    if (!_loadMenuJson(_prefs.getString(_menuCacheKey))) _loadBundledMenu();
+    menuFromServer = _loadMenuJson(_prefs.getString(_menuCacheKey));
+    if (!menuFromServer) _loadBundledMenu();
 
     final rawUser = _prefs.getString(_userKey);
     if (api.hasSession && rawUser != null) {
@@ -162,6 +169,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> refreshMenu() async {
     if (!currentUser.isLoggedIn) return; // the menu needs a login
+    menuRefreshing = true;
+    notifyListeners();
     try {
       final list = await api.get('/canteens');
       final ids = (list['canteens'] as List).map((c) => (c as Map<String, dynamic>)['id'] as String).toList();
@@ -170,10 +179,12 @@ class AppState extends ChangeNotifier {
       _loadMenuJson(cache);
       _prefs.setString(_menuCacheKey, cache);
       menuOffline = false;
+      menuFromServer = true;
       cart.removeWhere((l) => productById(l.productId) == null);
     } on ApiException catch (_) {
       menuOffline = true;
     }
+    menuRefreshing = false;
     _changed();
   }
 
@@ -230,8 +241,9 @@ class AppState extends ChangeNotifier {
     try {
       final r = await api.get('/orders?limit=30');
       orders = (r['orders'] as List).map((o) => orderFromApi(o as Map<String, dynamic>)).toList();
-      notifyListeners();
     } on ApiException catch (_) {}
+    ordersLoaded = true;
+    notifyListeners();
   }
 
   /// A bill changed on the server (vendor accepted, ready, handed over…): update it in place.

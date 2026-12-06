@@ -142,7 +142,6 @@ class Header extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
-                      border: Border.all(color: C.a(C.amber200, 0.8)),
                       boxShadow: [BoxShadow(color: C.a(Colors.black, 0.05), blurRadius: 4, offset: const Offset(0, 1))],
                     ),
                     child: Container(
