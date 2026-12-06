@@ -1,7 +1,7 @@
 name: brunchy
 description: Brunchy campus canteen ordering app (Flutter version of the React app).
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: '>=3.6.0 <4.0.0'
