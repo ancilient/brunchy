@@ -39,3 +39,8 @@ deploy/admin/*
 # ---- Food photos uploaded on the server (deploy/uploads) ----
 deploy/uploads/*
 !deploy/uploads/.gitkeep
+
+.projectmem/events.jsonl
+.projectmem/watch.pid
+.projectmem/watch.log
+.projectmem/structure.json
