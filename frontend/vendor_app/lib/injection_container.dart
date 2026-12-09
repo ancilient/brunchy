@@ -13,12 +13,14 @@ import 'data/mock/mock_inventory_repository.dart';
 import 'data/mock/mock_dashboard_repository.dart';
 import 'data/mock/mock_stall_control_repository.dart';
 import 'data/remote/vendor_api.dart';
+import 'data/remote/vendor_operations.dart';
 import 'data/remote/remote_auth_repository.dart';
 import 'data/remote/remote_order_repository.dart';
 import 'data/remote/remote_menu_repository.dart';
 import 'data/remote/remote_stall_control_repository.dart';
 import 'data/remote/remote_dashboard_repository.dart';
 import 'services/local_storage_service.dart';
+import 'services/offline_handover_store.dart';
 import 'services/audio_service.dart';
 import 'services/tts_service.dart';
 import 'services/realtime_service.dart';
@@ -74,8 +76,9 @@ Future<void> initDependencies() async {
 void _registerRemoteRepositories(SharedPreferences prefs) {
   final api = VendorApi(prefs);
   sl.registerSingleton<VendorApi>(api);
+  sl.registerSingleton<VendorOperations>(VendorOperations(api));
   sl.registerSingleton<AuthRepository>(RemoteAuthRepository(api, prefs));
-  final orders = RemoteOrderRepository(api);
+  final orders = RemoteOrderRepository(api, OfflineHandoverStore(prefs));
   sl.registerSingleton<OrderRepository>(orders);
   sl.registerSingleton<StallControlRepository>(RemoteStallControlRepository(api));
   sl.registerSingleton<MenuRepository>(RemoteMenuRepository(api));

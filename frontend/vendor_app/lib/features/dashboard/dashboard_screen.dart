@@ -126,6 +126,8 @@ class DashboardScreen extends StatelessWidget {
             const StallControlPanel(),
             const SizedBox(height: AppSpacing.md),
             _buildHero(stats, period),
+            if (stats.inProgressOrders != null)
+              Card(child: ListTile(title: const Text('In kitchen / awaiting pickup'), subtitle: const Text('Not completed sales'), trailing: Text('${stats.inProgressOrders} orders\n${stats.inProgressValue == null ? 'Value unavailable' : CurrencyFormatter.format(stats.inProgressValue!)}'))),
             const SizedBox(height: AppSpacing.md),
             _sectionLabel('Sales trend'),
             // Sales Trend Chart

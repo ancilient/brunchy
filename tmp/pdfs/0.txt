@@ -1,0 +1,190 @@
+PAGE 1
+BRUNCHY  |  Vendor Operations Concept
+Page 1
+ BRUNCHY
+ Vendor Batch, Kitchen & Billing
+ System
+ A practical operating flow for handling campus food orders, controlled kitchen workload, student
+ pickup and accurate daily reconciliation.
+ YOU COOK. BRUNCHY ORGANISES THE DIGITAL FLOW.
+Core idea
+Vendors should not need to manage a flood of individual orders or manually tally every sale at the end of the day.
+Brunchy groups demand into manageable batches, shows the kitchen what is coming, and uses order-number
+verification at pickup so each completed handover is recorded.
+What this system aims to achieve
+ Keep kitchen workload within a limit chosen by the vendor.
+ Let the vendor see the item-wise workload before accepting a batch.
+ Make student pickup quick: verify the order number, hand over the food, and mark the order collected.
+ Keep a digital record of every accepted, completed, cancelled and refunded order.
+ Produce a closing statement that can be reconciled against payments.
+
+PAGE 2
+BRUNCHY  |  Vendor Operations Concept
+Page 2
+1. End-to-end operating flow
+The flow below separates order intake, kitchen acceptance and food handover. This prevents an order being treated
+as completed merely because it was accepted by the vendor.
+STEP
+WHAT HAPPENS
+SYSTEM STATUS
+1. Student orders
+Student selects food, pays (or follows the configured payment flow) and
+receives a unique order number.
+Placed / Awaiting vendor
+2. Brunchy groups
+orders
+Incoming orders are grouped into the next available batch or pickup slot,
+according to vendor settings.
+Queued
+3. Vendor reviews
+Vendor sees total orders and item-wise quantities, then accepts, delays or
+pauses incoming batches.
+Awaiting acceptance
+4. Kitchen
+prepares
+Accepted orders appear in the preparation queue. Staff update progress if the
+workflow uses preparation statuses.
+Accepted / Preparing
+5. Student pickup
+Student tells or shows the order number. Vendor searches/scans it and
+checks the matching order.
+Ready for handover
+6. Food handed
+over
+Vendor gives the food and taps “Collected” (or “Handed over”). The order is
+time-stamped.
+Collected / Completed
+7. Closing
+reconciliation
+Brunchy totals completed orders, payment status, cancellations, refunds and
+adjustments in a daily statement.
+Day closed / Statement
+ready
+Important rule
+An order should count as fulfilled only after the vendor verifies the order number and marks the food as handed over.
+“Accepted”, “Preparing” and “Ready” are not the same as “Collected”.
+2. Batch acceptance & kitchen capacity
+A fixed batch size is a useful starting point, but order count alone does not represent kitchen workload. Fifty juice
+orders and fifty biryani orders can require very different effort.
+Before accepting a batch, show the vendor:
+ Total orders in the batch and requested pickup slot.
+ Item-wise quantities (for example: 35 biryani, 25 meals, 20 dosa, 20 juice).
+ Special instructions or add-ons, where supported.
+ Estimated workload indicator based on preparation effort and current kitchen queue.
+ Any orders already accepted but not yet handed over.
+Vendor controls
+Control
+Purpose
+Batch size
+Vendor chooses a starting limit, such as 20, 50 or 100 orders.
+Slot capacity
+Vendor chooses how many orders can be scheduled for each pickup window.
+
+PAGE 3
+BRUNCHY  |  Vendor Operations Concept
+Page 3
+Control
+Purpose
+Pause new orders
+Temporarily stops new demand when the kitchen is overloaded.
+Delay next batch
+Gives staff time to clear current work before accepting another batch.
+Accept / decline
+Vendor confirms whether the batch can be fulfilled; declined orders trigger a clear customer
+update and applicable refund/cancellation flow.
+Recommended direction: use a hybrid model. Vendor-configured slot capacity controls how much demand can enter
+a time window; Brunchy groups that demand into batches for vendor review. Avoid accepting unlimited orders and
+hoping the kitchen can manage them.
+
+PAGE 4
+BRUNCHY  |  Vendor Operations Concept
+Page 4
+3. Student pickup: order-number verification
+This is the key to accurate handover and tallying. The vendor should not need to search through paper bills or
+remember which student paid.
+STEP
+PICKUP ACTION
+1
+Student arrives and shows or says the order number.
+2
+Vendor enters the number or scans the student's order QR code in the vendor app.
+3
+Brunchy opens the exact order: items, quantities, payment status and pickup status.
+4
+Vendor checks the order and hands over the matching food.
+5
+Vendor taps “Collected / Handed over”. Brunchy records the timestamp and staff/action reference.
+6
+The order is removed from the active pickup queue and remains in the completed-order history.
+Bill / receipt behaviour
+The vendor does not need to open or print a bill for every order during normal service. The order details should be
+available on demand when the order number is verified. If the vendor has a thermal printer, Brunchy can optionally
+print a kitchen slip or customer receipt at the relevant point in the workflow. The app should retain the digital receipt
+regardless.
+Anti-mistake safeguards
+ Do not allow the same order to be marked collected twice.
+ Show a clear warning if the order number is invalid, cancelled, refunded or already collected.
+ Display payment status before handover, according to the vendor's agreed payment policy.
+ Keep a timestamp and audit trail for status changes.
+ Provide a manual exception flow for network or device failure, with later reconciliation.
+4. End-of-day closing & digital tally
+At closing time, the vendor opens one daily statement instead of manually adding up individual bills. The statement
+should be a reconciliation report, not just a sales total.
+SECTION
+WHAT IT SHOWS
+Order summary
+Total placed, accepted, completed/collected, cancelled, declined and still pending.
+Sales summary
+Gross food value of completed orders, discounts and adjustments.
+Payment summary
+Amounts collected by payment method and payment status.
+Refunds
+Refunded or reversed transactions, linked to the original order.
+Fees / taxes
+Any platform fees, taxes and other deductions shown separately and transparently.
+Settlement
+Expected vendor payout, payout status, reference and any amount still pending.
+
+PAGE 5
+BRUNCHY  |  Vendor Operations Concept
+Page 5
+SECTION
+WHAT IT SHOWS
+Exceptions
+Orders not collected, duplicate attempts, manual corrections and disputes.
+Illustrative example only
+186 orders placed  179 collected  7 cancelled  gross completed food sales ■12,450  refunds/adjustments ■250 
+platform fees shown separately  expected payout calculated from actual settled transactions.
+Do not assume that every placed order is revenue. Daily sales and vendor settlement should be based on the correct
+completed-order and payment records, with cancellations, refunds, discounts, tax and fees accounted for separately.
+5. Suggested product rollout
+PRIORITY
+FEATURE
+V1 – Essential
+Batch grouping; vendor acceptance; item-wise batch breakdown; configurable batch size;
+pause/resume; unique order number; pickup verification; collected status; digital order history; daily
+closing report.
+V1.5 – Improve
+operations
+Pickup slots; configurable slot capacity; acceptance timeout; delay next batch; staff-level action
+history; printer integration if needed.
+V2 – Kitchen intelligence
+Preparation workload scoring; live kitchen capacity; more accurate pickup estimates; demand and
+peak-hour analytics.
+V3 – Predictive features
+Demand forecasting, menu-level demand predictions and suggested capacity based on historical
+vendor performance.
+6. Decisions to confirm before development
+ Does the student receive a numeric order number, QR code, or both?
+ Does the vendor verify payment before handing over food, or can some orders use pay-at-counter?
+ When does a batch become visible to the kitchen: on acceptance or at a scheduled preparation time?
+ Can a vendor partially accept a batch, or must the whole batch be accepted/declined?
+ What happens if the student does not collect the order?
+ Is a thermal printer required, optional, or unnecessary for the first release?
+ Who can correct an order status, and how is that correction recorded?
+BRUNCHY PRINCIPLE
+ During the rush: manage batches and handovers. At pickup: verify the order number
+and record collection. At closing: reconcile the day digitally. Every order should have
+ one clear, traceable status.
+Planning document  Concept for Brunchy vendor operations. Figures and example screens are illustrative and should be validated
+against the actual payment, tax, refund and canteen workflows.

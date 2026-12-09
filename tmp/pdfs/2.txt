@@ -1,0 +1,597 @@
+PAGE 1
+BRUNCHY | Backend Change Guide - Vendor Batch, Kitchen & Billing
+Page 1
+ BRUNCHY
+ Backend Change Guide
+ Vendor Batch, Kitchen & Billing System
+ For the backend team. What to change in the current Node/Express + MySQL backend (backend/ and
+ database/migrations/) so the vendor app can deliver the client document. Companion to
+ Brunchy_Implementation_Guide.pdf (full-stack plan).
+Decisions already made
+1. Order number = 3-digit pickup code only. No QR code. Lookup and handover stay code-based; do not add QR
+tokens.
+2. All orders are prepaid online (Razorpay). No pay-at-counter in this release.
+3. Only collected bills count as sales or fulfilled orders.
+Open client decisions (partial accept, uncollected orders, acceptance timeout behaviour) are marked [DECISION];
+the guide gives the recommended default.
+Rules for every change: one transaction per vendor action (withTx); lock bills with lockBill / FOR UPDATE in
+ascending stall_id then stall_order_id order, the same order issueBills uses, to avoid deadlocks; write audit() for
+every state change; publish socket events after the commit; validate every body with zod in routes/vendor.ts; keep
+the existing vendor permission guard allow('acceptOrders' | 'viewEarnings', ...); add tests in backend/tests.
+
+PAGE 2
+BRUNCHY | Backend Change Guide - Vendor Batch, Kitchen & Billing
+Page 2
+1. Current backend: where things live
+File
+What it does today
+Changes in this guide
+src/routes/vendor.ts
+All /vendor/* endpoints, permission guard, zod
+validation
+New batch, settings, closing, history,
+manual-collect routes
+src/services/bills.ts
+listVendorBills, getVendorStall, findBillByCode,
+setBillStatus (TRANSITIONS), handover,
+setStallStatus, cancel
+Extract applyBillStatus(conn,...); offline
+handover; manual collect; stall fields
+src/services/payments.ts
+issueBills(): bill -> new, bill_no, pickup_code;
+deadlock retry
+Call assignToBatch() for each issued bill
+src/services/orders.ts
+BillView serializer, loadBills, loadOrders
+Add batchId, item note, collectedOfflineAt to
+BillView
+src/services/reports.ts
+Vendor dashboard (COUNTED statuses)
+Collected-only sales; new closing statement
+src/routes/admin/money.ts
+Admin payments, refunds, settlements;
+settlementFigures() (exported)
+Reuse settlementFigures() for expected
+payout - no new formula
+src/routes/admin/catalog.ts
+PATCH /admin/stalls/:id
+Accept the new stall batching fields
+src/realtime.ts
+socket.io rooms; publishBills(ids,
+bill.new|bill.updated)
+Add publishBatch(id,
+batch.ready|batch.updated)
+src/jobs/holdExpiry.ts
+BullMQ hold expiry + 1-minute sweeper
+Add batch-close sweep (and V1.5
+acceptance timeout)
+src/routes/checkout.ts,
+services/checkout.ts
+Cart -> order, stock holds
+Optional item note; V1.5 pickup slot +
+capacity
+database/migrations/
+001-011
+Add 012 (V1), 013 (V1.5), 014 (V2)
+2. Fix first (small, no migration)
+2.1 Dashboard counts only collected bills
+Client rule: Accepted, Preparing and Ready are not fulfilled. Today reports.ts counts them as sales.
+// src/services/reports.ts
+-const COUNTED = "('accepted','preparing','ready','collected')";
++const COUNTED = "('collected')";
++const IN_PROGRESS = "('accepted','preparing','ready')";
+// getVendorDashboard: add  inProgress: { orders, value }  from a query on IN_PROGRESS,
+// so the app can show "In kitchen / awaiting pickup" separately.
+ Top items and peak hours use the same COUNTED constant, so they also become collected-only. That is correct
+for "sales".
+ Update backend/tests/reports.test.ts: a ready bill must not appear in sales; it appears in inProgress.
+2.2 Error codes the vendor app depends on
+Do not rename these. The app team is aligning to them (app bug: it checks ORDER_ALREADY_COLLECTED).
+Code
+HTTP
+When
+ALREADY_COLLECTED
+409
+Handover on a collected bill (details: collectedAt, collectedBy)
+ORDER_NOT_READY
+409
+Handover before Ready
+BILL_NOT_ACTIVE
+409
+Handover on rejected / cancelled / refunded / expired bill
+CODE_WRONG
+400
+Code does not match (details: attemptsLeft)
+CODE_LOCKED
+423
+Too many wrong codes (existing lock)
+INVALID_TRANSITION
+409
+Status change not allowed
+
+PAGE 3
+BRUNCHY | Backend Change Guide - Vendor Batch, Kitchen & Billing
+Page 3
+3. Database migrations
+3.1 012_vendor_batching.sql (V1)
+-- Stall batching settings (vendor-editable, admin defaults).
+ALTER TABLE stalls
+  ADD COLUMN batch_size         INT NOT NULL DEFAULT 20,   -- 1..100
+  ADD COLUMN batch_close_min    INT NOT NULL DEFAULT 3,    -- close a part-filled batch after N minut
+es
+  ADD COLUMN next_batch_after   DATETIME NULL;             -- 'Delay next batch' until (UTC)
+-- One batch = a group of new bills of one stall that the vendor accepts or declines together.
+CREATE TABLE batches (
+  batch_id    INT AUTO_INCREMENT PRIMARY KEY,
+  stall_id    INT NOT NULL,
+  batch_date  DATE NOT NULL,                             -- IST business day
+  label       VARCHAR(10) NOT NULL,                      -- A, B ... Z, AA ... per stall per day
+  status      ENUM('open','awaiting_acceptance','accepted','partially_accepted',
+                   'declined','expired') NOT NULL DEFAULT 'open',
+  bill_count  INT NOT NULL DEFAULT 0,
+  closed_at   DATETIME NULL,
+  decided_at  DATETIME NULL,
+  decided_by  INT NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_batches_stall FOREIGN KEY (stall_id) REFERENCES stalls (stall_id),
+  UNIQUE KEY uq_batches_label (stall_id, batch_date, label),
+  KEY idx_batches_stall_status (stall_id, status)
+);
+ALTER TABLE stall_orders
+  ADD COLUMN batch_id INT NULL,
+  ADD COLUMN collected_offline_at DATETIME NULL,         -- device time of an offline handover
+  ADD CONSTRAINT fk_stall_orders_batch FOREIGN KEY (batch_id) REFERENCES batches (batch_id),
+  ADD KEY idx_stall_orders_batch (batch_id);
+ALTER TABLE order_items ADD COLUMN note VARCHAR(200) NULL; -- special instructions
+-- Day close: 'Day closed / Statement ready'.
+CREATE TABLE day_closings (
+  stall_id    INT NOT NULL,
+  close_date  DATE NOT NULL,                             -- IST
+  closed_by   INT NOT NULL,
+  closed_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  snapshot    JSON NOT NULL,                             -- the statement as shown at close
+  PRIMARY KEY (stall_id, close_date),
+  CONSTRAINT fk_day_closings_stall FOREIGN KEY (stall_id) REFERENCES stalls (stall_id)
+);
+ Existing open bills keep batch_id NULL. The batch list treats NULL-batch new bills as a synthetic "Earlier orders"
+batch so nothing disappears after deploy.
+ Add uncollected to the stall_orders status ENUM only if the client approves the uncollected rule (section 9.3);
+otherwise use expired with cancel_reason = NOT_COLLECTED (no ENUM change).
+ Run on a copy of production first; db/migrate.ts applies files in name order.
+3.2 013_pickup_slots.sql (V1.5)
+ALTER TABLE stalls
+  ADD COLUMN slot_minutes       INT NOT NULL DEFAULT 15,
+  ADD COLUMN slot_capacity      INT NULL,                -- NULL = no limit
+  ADD COLUMN accept_timeout_min INT NOT NULL DEFAULT 5;
+ALTER TABLE stall_orders ADD COLUMN pickup_slot DATETIME NULL, ADD KEY idx_so_slot (stall_id, pickup_
+slot);
+ALTER TABLE batches ADD COLUMN slot_start DATETIME NULL;
+3.3 014_kitchen_intelligence.sql (V2)
+ALTER TABLE products ADD COLUMN prep_minutes INT NULL, ADD COLUMN prep_weight DECIMAL(4,2) NOT NULL D
+EFAULT 1.00;
+ALTER TABLE stalls   ADD COLUMN kitchen_staff INT NOT NULL DEFAULT 1;
+CREATE TABLE demand_forecasts (stall_id INT, product_id INT, weekday TINYINT, hour TINYINT,
+  expected_qty DECIMAL(8,2), computed_at DATETIME, PRIMARY KEY (stall_id, product_id, weekday, hour))
+
+PAGE 4
+BRUNCHY | Backend Change Guide - Vendor Batch, Kitchen & Billing
+Page 4
+;
+4. Batches: new service src/services/batches.ts
+4.1 Refactor setBillStatus so batches can reuse it
+setBillStatus() opens its own transaction and publishes events. A batch must change many bills in one transaction.
+Split it without changing behaviour:
+// src/services/bills.ts
+/** Body of setBillStatus: validate, update, refund, return stock, audit. Caller owns the transaction
+. */
+export async function applyBillStatus(conn: PoolConnection, user: AuthUser, bill: LockedBill,
+    input: { status: VendorStatus; reason?: string; prepMinutes?: number }) { ...current body... }
+export async function setBillStatus(user, billId, input) {
+  const stallId = vendorStall(user);
+  await withTx(async (conn) => {
+    const bill = await lockBill(conn, billId);
+    if (bill.stall_id !== stallId) throw forbidden('WRONG_STALL', ...);
+    // undo-ready branch stays here
+    await applyBillStatus(conn, user, bill, input);
+  });
+  await publishBills([billId], 'bill.updated');
+  ...
+}
+Existing tests in backend/tests/vendor.test.ts must pass unchanged after this step. Ship it as its own commit.
+4.2 Assign each paid bill to a batch
+Call from issueBills() in services/payments.ts, right after the UPDATE that sets status = 'new' (same transaction):
+// src/services/batches.ts
+export async function assignToBatch(conn: PoolConnection, stallId: number, billId: number) {
+  const stall = await one<{ batch_size: number }>(conn,
+    'SELECT batch_size FROM stalls WHERE stall_id = ?', [stallId]);
+  let batch = await one<{ batch_id: number; bill_count: number }>(conn,
+    `SELECT batch_id, bill_count FROM batches
+      WHERE stall_id = ? AND batch_date = ${IST_TODAY} AND status = 'open'
+      ORDER BY batch_id DESC LIMIT 1 FOR UPDATE`, [stallId]);
+  if (!batch) batch = await openBatch(conn, stallId);           // next label, bill_count 0
+  await exec(conn, 'UPDATE stall_orders SET batch_id = ? WHERE stall_order_id = ?', [batch.batch_id, 
+billId]);
+  const count = batch.bill_count + 1;
+  const full = count >= stall!.batch_size;
+  await exec(conn,
+    `UPDATE batches SET bill_count = ?, status = IF(?, 'awaiting_acceptance', status),
+            closed_at = IF(?, UTC_TIMESTAMP(), closed_at) WHERE batch_id = ?`,
+    [count, full, full, batch.batch_id]);
+  return { batchId: batch.batch_id, closed: full };
+}
+ issueBills already locks bills ordered by stall_id; locking the stall's open batch inside that loop keeps the same
+order, so no new deadlock path. The existing deadlock retry in payments.ts still covers rare clashes.
+ Label helper: A..Z, then AA, AB ... ; uq_batches_label protects against duplicates (retry on duplicate key like the
+pickup code loop).
+ Return the closed batch ids from issueBills so applyVerifiedPayment can call publishBatch(id, 'batch.ready') after
+commit. Keep publishing bill.new as today.
+ Delay next batch: when next_batch_after is in the future, a full batch still closes (status awaiting_acceptance) but
+the list endpoint marks it delayedUntil; the app shows it greyed. Overflow goes to a new open batch.
+4.3 Close part-filled batches (sweeper)
+// src/services/batches.ts
+export async function closeStaleBatches() {
+  const ids = await rows<{ batch_id: number }>(pool,
+    `SELECT b.batch_id FROM batches b JOIN stalls s ON s.stall_id = b.stall_id
+      WHERE b.status = 'open' AND b.bill_count > 0
+
+PAGE 5
+BRUNCHY | Backend Change Guide - Vendor Batch, Kitchen & Billing
+Page 5
+        AND b.created_at < UTC_TIMESTAMP() - INTERVAL s.batch_close_min MINUTE`);
+  for (const { batch_id } of ids) {
+    const r = await exec(pool, "UPDATE batches SET status='awaiting_acceptance', closed_at=UTC_TIMEST
+AMP() WHERE batch_id=? AND status='open'", [batch_id]);
+    if (r.affectedRows) await publishBatch(batch_id, 'batch.ready');
+  }
+}
+// src/jobs/holdExpiry.ts startJobs(): inside the existing 60 s sweeper (or a 30 s one)
+//   closeStaleBatches().catch((err) => logger.error({ err }, 'batch sweep failed'));
+Tests run with JOBS_ENABLED=false, so tests call closeStaleBatches() directly, the same way they call
+expireOrder().
+4.4 Batch view (what the vendor reviews)
+export async function listVendorBatches(user: AuthUser) {
+  // batches of my stall today with status IN ('open','awaiting_acceptance')
+  // items:   SELECT so.batch_id, oi.product_id, oi.product_name, SUM(oi.quantity) qty
+  //          FROM order_items oi JOIN stall_orders so USING (stall_order_id)
+  //          WHERE so.batch_id IN (?) AND so.status = 'new' AND oi.item_status = 'active'
+  //          GROUP BY so.batch_id, oi.product_id, oi.product_name ORDER BY qty DESC
+  // notes:   order_items.note IS NOT NULL for those bills (billId, orderCode, product, note)
+  // pendingInKitchen: COUNT(*) of my bills IN ('accepted','preparing','ready') today
+  // bills:   loadBills(pool, 'so.batch_id IN (?) AND so.status = ?', [ids, 'new'])
+  // workload (V1): orderCount vs batch_size + pendingInKitchen -> 'light'|'normal'|'heavy'
+}
+Response shape (document in docs/api):
+{ batches: [{ id, label, status, billCount, createdAt, closedAt, delayedUntil,
+               items: [{ productId, name, quantity }],
+               notes: [{ billId, orderCode, productName, note }],
+               workload: { level, score },
+               bills: [BillView...] }],
+  pendingInKitchen: 12,
+  settings: { batchSize, batchCloseMin, nextBatchAfter } }
+4.5 Accept / decline a batch (all or nothing)
+export async function decideBatch(user: AuthUser, batchId: number,
+    input: { action: 'accept' | 'decline'; reason?: RejectReason; prepMinutes?: number;
+             acceptBillIds?: number[] /* [DECISION] partial accept */ }) {
+  const stallId = vendorStall(user);
+  const changed: number[] = [];
+  await withTx(async (conn) => {
+    const batch = await one(conn, 'SELECT * FROM batches WHERE batch_id = ? FOR UPDATE', [batchId]);
+    if (!batch || batch.stall_id !== stallId) throw notFound('BATCH_NOT_FOUND', 'No such batch');
+    if (!['open', 'awaiting_acceptance'].includes(batch.status))
+      throw conflict('BATCH_ALREADY_DECIDED', `This batch is ${batch.status}`);
+    const bills = await rows(conn,
+      `SELECT stall_order_id FROM stall_orders WHERE batch_id = ? AND status = 'new'
+        ORDER BY stall_order_id FOR UPDATE`, [batchId]);
+    for (const { stall_order_id } of bills) {
+      const bill = await lockBill(conn, stall_order_id);
+      const accept = input.action === 'accept' &&
+        (!input.acceptBillIds || input.acceptBillIds.includes(stall_order_id));
+      await applyBillStatus(conn, user, bill, accept
+        ? { status: 'accepted', prepMinutes: input.prepMinutes }
+        : { status: 'rejected', reason: input.reason ?? 'ITEM_UNAVAILABLE' });
+      changed.push(stall_order_id);
+    }
+    const status = input.action === 'decline' ? 'declined'
+      : input.acceptBillIds && input.acceptBillIds.length < bills.length ? 'partially_accepted' : 'ac
+cepted';
+    await exec(conn, 'UPDATE batches SET status=?, decided_at=UTC_TIMESTAMP(), decided_by=? WHERE bat
+ch_id=?',
+      [status, user.id, batchId]);
+    await audit(conn, actorOf(user), `batch_${input.action}`, 'batches', batchId,
+      { status: batch.status }, { status, bills: changed.length, reason: input.reason });
+  });
+  await publishBills(changed, 'bill.updated');   // students get their update + refund status
+  await publishBatch(batchId, 'batch.updated');
+  return listVendorBatches(user);
+}
+
+PAGE 6
+BRUNCHY | Backend Change Guide - Vendor Batch, Kitchen & Billing
+Page 6
+ Any error inside the loop (e.g. a bill the student cancelled a second ago is no longer new - it is simply skipped by
+the SELECT) rolls back the whole batch. No partial acceptance happens by accident; this replaces the app's
+per-bill loop that hid errors.
+ Decline: applyBillStatus already refunds bill total + fee shares and returns stock (except OUT_OF_STOCK). The
+student sees the change through publishBills -> user:<id>.
+ Kitchen limit (optional, recommended): before accepting, if accepted+preparing+new-to-accept > stall limit and
+body.override !== true, throw conflict('KITCHEN_FULL', ..., { inKitchen, limit }). The app sends override=true when
+the vendor confirms.
+ Large batches (100 bills): fine in one transaction; refunds are DB rows and the gateway call happens in the
+existing refund flow, not inside this transaction. insertRefund() only inserts a refunds row (no gateway call), so it is
+safe inside the batch transaction.
+4.6 Delay next batch
+export async function delayNextBatch(user: AuthUser, minutes: 5 | 10 | 15) {
+  const stallId = vendorStall(user);
+  await withTx(async (conn) => {
+    await exec(conn, 'UPDATE stalls SET next_batch_after = UTC_TIMESTAMP() + INTERVAL ? MINUTE WHERE 
+stall_id = ?', [minutes, stallId]);
+    await audit(conn, actorOf(user), 'batch_delay', 'stalls', stallId, undefined, { minutes });
+  });
+  return listVendorBatches(user);
+}
+4.7 Realtime
+// src/realtime.ts
+export async function publishBatch(batchId: number, event: 'batch.ready' | 'batch.updated') {
+  if (!io) return;
+  try {
+    const b = await one<{ stall_id: number }>(pool,
+      'SELECT stall_id FROM batches WHERE batch_id = ?', [batchId]);
+    // the app re-fetches GET /vendor/batches on this event
+    if (b) io.to(`stall:${b.stall_id}`).emit(event, { id: String(batchId) });
+  } catch (err) { logger.error({ err }, 'publishBatch failed'); }
+}
+
+PAGE 7
+BRUNCHY | Backend Change Guide - Vendor Batch, Kitchen & Billing
+Page 7
+5. Vendor API: new and changed routes
+(src/routes/vendor.ts)
+vendorRouter.get('/vendor/batches', async (req, res) => res.json(await batches.listVendorBatches(curr
+entUser(req))));
+vendorRouter.post('/vendor/batches/:id/accept', allow('acceptOrders', 'accept orders'), async (req, r
+es) => {
+  const body = z.object({
+    prepMinutes: z.number().int().min(1).max(60).optional(),
+    billIds: z.array(z.union([z.string(), z.number()])).max(100).optional(),   // [DECISION] partial 
+accept
+    override: z.boolean().default(false),
+  }).parse(req.body ?? {});
+  res.json(await batches.decideBatch(currentUser(req), idParam(req.params.id, 'batch'),
+    { action: 'accept', prepMinutes: body.prepMinutes, acceptBillIds: body.billIds?.map(Number), over
+ride: body.override }));
+});
+vendorRouter.post('/vendor/batches/:id/decline', allow('acceptOrders', 'decline orders'), async (req,
+ res) => {
+  const body = z.object({ reason: z.enum(bills.REJECT_REASONS) }).parse(req.body);
+  res.json(await batches.decideBatch(currentUser(req), idParam(req.params.id, 'batch'), { action: 'de
+cline', reason: body.reason }));
+});
+vendorRouter.post('/vendor/batches/delay', allow('acceptOrders', 'delay batches'), async (req, res) =
+> {
+  const body = z.object({ minutes: z.union([z.literal(5), z.literal(10), z.literal(15)]) }).parse(req
+.body);
+  res.json(await batches.delayNextBatch(currentUser(req), body.minutes));
+});
+vendorRouter.patch('/vendor/stall/settings', allow('acceptOrders', 'change stall settings'), async (r
+eq, res) => {
+  const body = z.object({
+    batchSize: z.number().int().min(1).max(100).optional(),
+    batchCloseMin: z.number().int().min(1).max(30).optional(),
+    slotMinutes: z.number().int().min(5).max(60).optional(),            // V1.5
+    slotCapacity: z.number().int().min(1).max(500).nullable().optional(), // V1.5
+    acceptTimeoutMin: z.number().int().min(1).max(30).optional(),       // V1.5
+  }).refine((b) => Object.keys(b).length > 0, 'Send at least one setting').parse(req.body);
+  res.json(await bills.updateStallSettings(currentUser(req), body));    // audit 'stall_settings'
+});
+vendorRouter.get('/vendor/reports/closing', allow('viewEarnings', 'see the closing statement'), async
+ (req, res) => {
+  const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(String(req.query.date));
+  res.json(await getClosingStatement(currentUser(req), date));
+});
+vendorRouter.post('/vendor/day/close', allow('viewEarnings', 'close the day'), async (req, res) => {
+  const body = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), confirmPending: z.boolean().
+default(false) }).parse(req.body);
+  res.json(await closeDay(currentUser(req), body.date, body.confirmPending));
+});
+vendorRouter.get('/vendor/bills/:id/history', async (req, res) =>
+  res.json(await bills.billHistory(currentUser(req), idParam(req.params.id, 'bill'))));
+vendorRouter.post('/vendor/bills/:id/manual-collect', allow('acceptOrders', 'correct orders'), async 
+(req, res) => {
+  const body = z.object({ code: pickupCode, reason: z.string().min(3).max(200) }).parse(req.body);
+  res.json(await bills.manualCollect(currentUser(req), idParam(req.params.id, 'bill'), body));
+});
+5.1 Changed routes
+Route
+Change
+GET /vendor/stall
+Add batchSize, batchCloseMin, nextBatchAfter (V1); slotMinutes, slotCapacity,
+acceptTimeoutMin (V1.5).
+
+PAGE 8
+BRUNCHY | Backend Change Guide - Vendor Batch, Kitchen & Billing
+Page 8
+Route
+Change
+POST /vendor/bills/:id/handover
+Body adds optional offlineAt (ISO, not in the future, not older than 24 h). See 6.1.
+GET /vendor/bills/lookup?code=
+No change. 3-digit code only; no QR parameter.
+GET /vendor/reports/dashboard
+Collected-only sales plus inProgress (2.1).
+GET /vendor/bills
+BillView adds batchId, collectedOfflineAt, items[].note.
+PATCH /admin/stalls/:id
+Accept the same batching fields so admins can set defaults (routes/admin/catalog.ts).
+POST /checkout (routes/checkout.ts)
+items[] adds note: z.string().trim().max(200).optional(); stored in order_items.note.
+6. Pickup and handover changes (3-digit code)
+Pickup stays code-based: the student shows or says the 3-digit code, the vendor types it, GET
+/vendor/bills/lookup?code= finds the bill, POST /vendor/bills/:id/handover {code} marks it collected. Existing
+safeguards (lock, single use, wrong-code counter, audit) stay.
+6.1 Offline handover reconciliation
+// handover(user, billId, code, offlineAt?)
+//  - same checks as today (row lock, code, status)
+//  - if offlineAt is given:
+UPDATE stall_orders SET status='collected', collected_at=UTC_TIMESTAMP(), collected_offline_at=?,
+       collected_by=?, code_attempts=0 WHERE stall_order_id=? AND status='ready'
+//    audit action 'handover_offline' with { offlineAt }
+//  - ALREADY_COLLECTED stays an error; the app drops that queue entry.
+Accepted offline handovers appear in the closing statement under Exceptions (section 7).
+6.2 Manual collect (correction)
+ For a bill that is accepted/preparing/ready when the device failed: verify code, set collected, cancel_reason
+untouched, audit manual_correction with reason and previous status. [DECISION] who may do it: recommended
+a new vendor permission correctOrders in services/access.ts (default off, set in the admin panel). Admin panel
+already edits permissions.
+ Never allowed on rejected, cancelled, refunded or expired bills (BILL_NOT_ACTIVE).
+6.3 Bill history
+export async function billHistory(user: AuthUser, billId: number) {
+  // check bill.stall_id === vendorStall(user)
+  // SELECT a.action, a.role, a.actor_user_id, u.name, a.old_value, a.new_value, a.created_at
+  //   FROM audit_log a LEFT JOIN users u ON u.user_id = a.actor_user_id
+  //  WHERE a.table_name = 'stall_orders' AND a.record_id = ? ORDER BY a.audit_id
+}
+Covers the client safeguard "timestamp and audit trail" and V1.5 "staff-level action history".
+7. Closing statement (src/services/reports.ts)
+export async function getClosingStatement(user: AuthUser, date: string) {
+  const stallId = vendorStall(user);
+  // 1. Order summary (stall_orders WHERE stall_id=? AND bill_date=?)
+  //    placed = COUNT(*) of paid bills (status <> 'awaiting_payment')
+  //    accepted = SUM(accepted_at IS NOT NULL), collected = SUM(status='collected'),
+  //    declined = SUM(status='rejected'), cancelled = SUM(status='cancelled'),
+  //    refunded = SUM(status='refunded'), expired = SUM(status='expired'),
+  //    pending = SUM(status IN ('new','accepted','preparing','ready'))
+  // 2. Sales (collected only): SUM(subtotal) food, SUM(tax) gst, SUM(total)
+  // 3. Payments: payments JOIN stall_orders (order_id) for these bills, GROUP BY method, status
+  // 4. Refunds: refunds WHERE stall_order_id IN (day bills): orderCode, billNo, amount, reason, stat
+us
+  // 5. Fees/taxes: SUM(platform_fee), SUM(convenience_fee) (paid by students, not stall income),
+  //                commission + commissionGst from settlementFigures()
+  // 6. Settlement: settlements row for (stall_id, date) if prepared: status, netPayout, dueDate, ban
+kRef;
+  //                else expected = settlementFigures(pool, stallId, date, s.vendorCommissionPct, s.c
+
+PAGE 9
+BRUNCHY | Backend Change Guide - Vendor Batch, Kitchen & Billing
+Page 9
+ommissionGstPct)
+  //                pendingAmount = expected/net minus paid
+  // 7. Exceptions: ready-not-collected bills, audit 'handover_wrong_code' count,
+  //                'handover_offline' and 'manual_correction' rows, bill_notes (disputes)
+  return { date, closed: dayClosingRow ?? null, orders, sales, payments, refunds, fees, settlement, e
+xceptions };
+}
+Reuse settlementFigures() from routes/admin/money.ts for commission and expected payout. It is already exported.
+Move it to src/services/settlements.ts if importing from a route file is awkward, but keep one formula so the vendor
+statement and the admin settlement always match.
+7.1 Close the day
+export async function closeDay(user: AuthUser, date: string, confirmPending: boolean) {
+  // 1. if day_closings row exists -> conflict('DAY_ALREADY_CLOSED')
+  // 2. pending = bills new/accepted/preparing today
+  //    if pending && !confirmPending -> conflict('BILLS_PENDING', ..., { pending })
+  // 3. [DECISION] uncollected rule: ready bills -> status 'expired', cancel_reason 'NOT_COLLECTED',
+  //    expired_at now, NO refund (admin can refund later); audit 'bill_not_collected'
+  // 4. snapshot = getClosingStatement(...); INSERT day_closings; audit 'day_close'
+  // 5. publishBills(changed, 'bill.updated')
+}
+Reopening a day: admin only (add POST /admin/stalls/:id/reopen-day deleting the day_closings row, audited).
+8. V1.5, V2 and V3 backend work
+8.1 Pickup slots and slot capacity (V1.5)
+// services/checkout.ts, inside the existing transaction that takes stock holds
+// slot = requested slot or next slot: floor(now / slot_minutes) + 1 window
+SELECT COUNT(*) AS n FROM stall_orders
+ WHERE stall_id = ? AND pickup_slot = ? AND status NOT IN ('rejected','cancelled','expired','refunded
+')
+ FOR UPDATE;            -- or lock the stall row first, same order as stock holds
+// if slot_capacity IS NOT NULL AND n + 1 > slot_capacity -> conflict('SLOT_FULL', ..., { nextFreeSlo
+t })
+ GET /canteens/.../stalls/:id/slots for the student app: slots of today with remaining capacity.
+ assignToBatch groups by (stall, pickup_slot) when slots are on; batches.slot_start = the slot.
+8.2 Acceptance timeout (V1.5)
+ Sweeper: batches awaiting_acceptance with closed_at older than accept_timeout_min. [DECISION]
+recommended: send a second batch.ready alert at timeout, and auto-decline (reason STALL_REJECTED, refund)
+at 3 x timeout. Status expired, audit batch_timeout.
+8.3 Printer (V1.5)
+No backend change: the app prints from the bill data it already receives.
+8.4 Kitchen intelligence (V2)
+ Workload score = SUM(quantity x prep_weight) for the batch; level from score vs kitchen_staff x slot_minutes.
+ estimated_ready_at on accept = now + queued prep minutes / kitchen_staff + this bill's max prep_minutes (column
+already exists).
+ Analytics endpoint GET /vendor/reports/kitchen?period=: average accept time (accepted_at - created_at), prep
+time (ready_at - accepted_at), pickup wait (collected_at - ready_at), decline rate, no-show rate, orders per slot.
+8.5 Forecasting (V3)
+ Nightly BullMQ repeatable job: for each stall/product/weekday/hour, average collected quantity over the last 4-8
+weeks into demand_forecasts.
+
+PAGE 10
+BRUNCHY | Backend Change Guide - Vendor Batch, Kitchen & Billing
+Page 10
+ GET /vendor/reports/forecast?date=: expected quantities and suggested batch_size / slot_capacity (forecast peak
+per slot, capped by measured throughput).
+9. Tests to add (backend/tests, vitest)
+File
+Test
+reports.test.ts
+Dashboard: ready bill not in sales, in inProgress. Closing: client example (186 placed, 179 collected, 7
+cancelled); sales = collected only; expected payout equals settlementFigures().
+batches.test.ts (new)
+batch_size 20: the 21st paid bill opens batch B; A becomes awaiting_acceptance. closeStaleBatches
+closes a part-filled batch after batch_close_min. Labels never repeat per stall/day.
+batches.test.ts
+Accept: all bills accepted, one audit per bill + batch_accept. Decline: all rejected, refunds rows, stock
+returned. Second decide -> BATCH_ALREADY_DECIDED. Other stall's batch -> 404. Forced error
+on one bill rolls back all.
+batches.test.ts
+Student cancels a bill while it is in an open batch: bill skipped on accept, batch still decided.
+payments.test.ts
+Two payments for the same stall at the same time still succeed (deadlock retry) and both bills get a
+batch.
+vendor.test.ts
+PATCH /vendor/stall/settings validation and permission; GET /vendor/stall returns the fields; handover
+with offlineAt sets collected_offline_at and audit handover_offline; manual-collect permission; history
+order.
+vendor.test.ts
+Existing handover tests unchanged: ALREADY_COLLECTED, ORDER_NOT_READY,
+CODE_WRONG, lock.
+checkout.test.ts
+Item note saved and returned; note over 200 chars rejected. (V1.5) SLOT_FULL at capacity.
+10. Order of work (one PR each)
+PR
+Content
+Depends on
+1
+Dashboard collected-only sales + inProgress (2.1)
+-
+2
+Refactor setBillStatus -> applyBillStatus (4.1), no behaviour change
+-
+3
+Migration 012 + BillView fields + item note in checkout
+-
+4
+Stall settings: GET/PATCH vendor, PATCH admin
+3
+5
+assignToBatch in issueBills, closeStaleBatches sweeper, publishBatch, GET
+/vendor/batches
+2, 3
+6
+Accept / decline / delay batch endpoints
+5
+7
+Offline handover (offlineAt), manual collect, bill history
+3
+8
+Closing statement + day close
+1, 3, 7
+9
+docs/api + requests.http for every new endpoint
+each PR
+10
+V1.5: migration 013, slots, slot capacity, acceptance timeout
+6
+11
+V2 / V3: migration 014, workload, estimates, analytics, forecasts
+10
+Deploy note. Ship backend PRs 3-6 before the vendor app release that removes auto-accept. Until then the old app
+keeps working: new fields are additive, and bills still move through PATCH /vendor/bills/:id/status. The old app
+ignores batch_id.

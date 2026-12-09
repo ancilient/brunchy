@@ -3,8 +3,12 @@
 ```
 docs/
 ├── api/                API contract: every request and response (backend team owns it)
-└── client-reference/   client PDFs and images (kept on your computer only, not in git)
+├── client-reference/   client PDFs and images (kept on your computer only, not in git)
+└── vendor-batch-flutter-handoff.md  Flutter delivery notes and the backend handoff contract
 ```
+
+## Vendor batch and billing handoff
+`docs/vendor-batch-flutter-handoff.md` records the Flutter changes delivered for the client's V1 scope and the API, data, and validation work the backend team must complete before release. Read it before changing the vendor batch, handover, history, or closing flows.
 
 ## Client documents (not in git)
 The repository is public, so these stay out of git (see `.gitignore`). Ask the team lead for copies and put them in `docs/client-reference/`:

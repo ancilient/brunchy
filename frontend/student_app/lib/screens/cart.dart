@@ -1,5 +1,6 @@
 // CartScreen.tsx
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
@@ -286,7 +287,19 @@ class CartScreen extends StatelessWidget {
           pill('Separate bill & code per stall', bg: C.orange100, fg: C.brand, radius: 99),
         ]),
         const SizedBox(height: 4),
-        for (var i = 0; i < rows.length; i++) _itemRow(s, rows[i].$1, rows[i].$2, divider: i < rows.length - 1),
+        for (var i = 0; i < rows.length; i++) ...[
+          _itemRow(s, rows[i].$1, rows[i].$2, divider: false),
+          TextFormField(
+            key: ValueKey('kitchen-note-${rows[i].$2.productId}'),
+            initialValue: rows[i].$2.note,
+            maxLength: 200,
+            inputFormatters: [TextInputFormatter.withFunction((oldValue, newValue) => newValue.text.length <= 200 ? newValue : oldValue)],
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Note for the kitchen', hintText: 'For example: less spicy', isDense: true),
+            onChanged: (value) => s.updateCartNote(rows[i].$2.productId, value),
+          ),
+          if (i < rows.length - 1) const Divider(),
+        ],
       ]),
     );
   }

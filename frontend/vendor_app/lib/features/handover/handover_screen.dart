@@ -1,5 +1,6 @@
 // lib/features/handover/handover_screen.dart
 import 'package:flutter/material.dart';
+import 'offline_handovers_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/constants/app_colors.dart';
@@ -215,6 +216,10 @@ class _HandoverScreenState extends State<HandoverScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      TextButton.icon(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OfflineHandoversScreen())),
+                        icon: const Icon(Icons.sync), label: const Text('Offline handovers'),
+                      ),
                       // Header
                       Padding(
                         padding:
@@ -438,6 +443,8 @@ class _HandoverScreenState extends State<HandoverScreen> {
                 ),
               ],
             ),
+            for (final item in order.items.where((i) => i.note?.isNotEmpty == true))
+              Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('${item.name}: ${item.note}')),
             const Divider(height: AppSpacing.lg),
             // Items
             ...order.items.map((item) => Padding(

@@ -1,11 +1,13 @@
 # projectmem - brunchy
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-09_
 
 ## Project purpose
 Campus canteen pre-ordering for Sathyabama University, by Ancilient Technologies. Students order and pay on their phone, get one bill per stall, and collect their food at the counter with a pickup code. Stalls receive paid orders and do almost no extra work.
 
 ## Recent issues
+- [OPEN] #0004 orders_fix_regression_test.dart contains five unconditional expect(false,isTrue) placeholders, including obsolete auto-start expectations. [frontend/vendor_app/test/regression/orders_fix_regression_test.dart] (open)
+- [OPEN] #0003 Vendor queue auto-accepts orders and bulk acceptance hides partial failures; client requires explicit atomic batch review. [frontend/vendor_app/lib/features/orders/orders_cubit.dart] (open)
 - [OPEN] #0002 Handover network error shows 'Offline. Handover will sync when connected.' but no offline queue exists; handover is lost [frontend/vendor_app/lib/features/handover/handover_service.dart:31] (open)
 - [OPEN] #0001 Vendor handover checks error code ORDER_ALREADY_COLLECTED but backend sends ALREADY_COLLECTED; double-collect shows generic error [frontend/vendor_app/lib/features/handover/handover_service.dart:26] (open)
 - [DONE] #legacy_fd42 Legacy issue: Merge pull request #24 from ancilient/fix/payment-deadlock-retry (fixed)
@@ -16,6 +18,8 @@ Campus canteen pre-ordering for Sathyabama University, by Ancilient Technologies
 
 ## Decisions
 - Pickup verification uses the 3-digit pickup code only; no QR code for students (client decision, Brunchy vendor batch/billing plan). [backend/src/services/bills.ts]
+- Implement the client batch/billing V1 in Flutter only; backend/database changes belong to the backend team. Prepare an integration handoff. V1.5–V3 remain later scope. [frontend/]
+- User confirmed whole-batch acceptance/decline only. Backend team decides uncollected-order policy; Flutter must not impose automatic no-show expiry/refunds. [frontend/vendor_app/]
 
 ## Notes
 - Student app: refresh pubspec.lock after the merge (drops the unused listen package)

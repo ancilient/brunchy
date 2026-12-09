@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'order_history_screen.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
@@ -58,6 +59,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _StatusChip(order.status),
+          TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderHistoryScreen(billId: order.id))), icon: const Icon(Icons.history), label: const Text('History and corrections')),
+          for (final item in order.items.where((i) => i.note?.isNotEmpty == true))
+            Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('${item.name}: ${item.note}')),
           const SizedBox(height: AppSpacing.md),
           Card(
               child: Padding(
@@ -94,6 +98,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                   color: AppColors.primary)),
                         ]),
                       ]))),
+          for (final item in order.items.where((i) => i.note?.isNotEmpty == true))
+            Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('${item.name}: ${item.note}')),
           const SizedBox(height: AppSpacing.md),
           Card(
               child: Padding(

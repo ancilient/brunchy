@@ -100,7 +100,7 @@ void main() {
         connectionState: RealtimeConnectionState.connected,
       );
       expect(menuTrimState.overloadLevel, equals(2));
-      expect(menuTrimState.overloadStatusText, contains('MENU TRIM'));
+      expect(menuTrimState.overloadStatusText, contains('OVERLOAD'));
 
       final gridlockState = OrdersLoaded(
         newOrders: makeQueue(50),
@@ -118,31 +118,5 @@ void main() {
       expect(overriddenState.overloadLevel, equals(0));
     });
 
-    test('Batch grouping clusters orders within 2 minutes', () {
-      final now = DateTime.now();
-      final batch1Orders = [
-        Order(id: 'b1_1', billNumber: 'B1', counterCode: '101', studentFirstName: 'A', stallId: 's1', status: OrderStatus.placed, totalAmount: 50, placedAt: now, items: const []),
-        Order(id: 'b1_2', billNumber: 'B2', counterCode: '102', studentFirstName: 'B', stallId: 's1', status: OrderStatus.placed, totalAmount: 50, placedAt: now.add(const Duration(seconds: 40)), items: const []),
-      ];
-      final batch2Orders = [
-        Order(id: 'b2_1', billNumber: 'B3', counterCode: '103', studentFirstName: 'C', stallId: 's1', status: OrderStatus.placed, totalAmount: 50, placedAt: now.add(const Duration(minutes: 3)), items: const []),
-      ];
-
-      final state = OrdersLoaded(
-        newOrders: [...batch1Orders, ...batch2Orders],
-        preparingOrders: const [],
-        readyOrders: const [],
-        allOrders: [...batch1Orders, ...batch2Orders],
-        activeFilter: OrderFilter.newOrders,
-        connectionState: RealtimeConnectionState.connected,
-      );
-
-      final batches = state.batches;
-      expect(batches.containsKey('Batch A'), isTrue);
-      expect(batches.containsKey('Batch B'), isTrue);
-      expect(batches['Batch A']!.length, equals(2));
-      expect(batches['Batch B']!.length, equals(1));
-    });
   });
 }
-

@@ -45,6 +45,8 @@ class HourCount {
 
 class DashboardStats {
   final double totalRevenue;
+  final int? inProgressOrders;
+  final double? inProgressValue;
   final int orderCount;
   final double avgOrderValue;
   final double revenueChangePct;
@@ -65,6 +67,8 @@ class DashboardStats {
 
   const DashboardStats({
     required this.totalRevenue,
+    this.inProgressOrders,
+    this.inProgressValue,
     required this.orderCount,
     required this.avgOrderValue,
     required this.revenueChangePct,
@@ -86,6 +90,8 @@ class DashboardStats {
 
   factory DashboardStats.fromJson(Map<String, dynamic> json) => DashboardStats(
         totalRevenue: (json['totalRevenue'] as num).toDouble(),
+        inProgressOrders: ((json['inProgress'] as Map?)?['orders'] as num?)?.toInt(),
+        inProgressValue: ((json['inProgress'] as Map?)?['value'] as num?)?.toDouble(),
         orderCount: json['orderCount'] as int,
         avgOrderValue: (json['avgOrderValue'] as num).toDouble(),
         revenueChangePct: (json['revenueChangePct'] as num?)?.toDouble() ?? 0,

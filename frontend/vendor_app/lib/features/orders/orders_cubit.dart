@@ -32,7 +32,7 @@ class OrdersCubit extends Cubit<OrdersState> {
   String? _currentStallId;
   int _maxCapacity = 15;
   bool _isOverrideActive = false;
-  bool _isFiringBatch = false;
+  bool _pausingForOverload = false;
   Timer? _stallStateTimer;
   bool? _serverAccepting;
   bool _canteenOpen = true;
@@ -60,17 +60,6 @@ class OrdersCubit extends Cubit<OrdersState> {
     _maxCapacity = _localStorageService.getMaxCapacity();
   }
 
-  Future<void> setMaxCapacity(int capacity) async {
-    _maxCapacity = capacity.clamp(0, 50);
-    await _localStorageService.setMaxCapacity(_maxCapacity);
-    final base = _currentLoaded;
-    if (base != null) {
-      final updated = base.copyWith(maxCapacity: _maxCapacity);
-      emit(updated);
-      unawaited(_autoPromoteQueueIfNeeded(updated));
-    }
-  }
-
   Future<void> setAcceptingOrders(bool value) async {
     final stallId = _currentStallId ??
         _localStorageService.getStallId(DateFormatter.todayKey()) ??
@@ -86,8 +75,9 @@ class OrdersCubit extends Cubit<OrdersState> {
         } else {
           await control.closeForDay(stallId: stallId, staffId: 'orders-toggle');
         }
-      } catch (_) {
-        // Keep showing what the server says; refreshStallState below re-reads it.
+      } on AppException catch (e) {
+        final base = _currentLoaded;
+        if (base != null) emit(OrderActionError(orderId: '', message: e.message, base: base));
       }
       await refreshStallState();
       return;
@@ -142,6 +132,7 @@ class OrdersCubit extends Cubit<OrdersState> {
       final orders = await _orderRepository.getOrders(
         stallId: stallId,
         date: DateFormatter.todayKey(),
+        limit: 10000,
       );
       _emitLoaded(orders, OrderFilter.newOrders);
       _subscribeRealtime(stallId);
@@ -227,7 +218,6 @@ class OrdersCubit extends Cubit<OrdersState> {
       final updated =
           await _orderRepository.cancelOrder(orderId: orderId, reason: reason);
       _updateOrderInState(updated, base);
-      await _autoPromoteQueueIfNeeded(_currentLoaded);
     } on AppException catch (e) {
       emit(OrderActionError(orderId: orderId, message: e.message, base: base));
     } catch (_) {
@@ -247,8 +237,6 @@ class OrdersCubit extends Cubit<OrdersState> {
       final updated = await _orderRepository.markReady(orderId);
       _updateOrderInState(updated, base);
 
-      // Capacity gate auto-promotion: promote oldest queued order into Preparing
-      await _autoPromoteQueueIfNeeded(_currentLoaded);
     } on AppException catch (e) {
       emit(OrderActionError(orderId: orderId, message: e.message, base: base));
     } catch (_) {
@@ -289,67 +277,6 @@ class OrdersCubit extends Cubit<OrdersState> {
       isCodeUsed: true,
     );
     _updateOrderInState(updated, base);
-    await _autoPromoteQueueIfNeeded(_currentLoaded);
-  }
-
-  /// Fire a batch of queued orders into Preparing respecting capacity limit
-  Future<void> fireBatch(List<String> orderIds) async {
-    final base = _currentLoaded;
-    if (base == null || orderIds.isEmpty || _isFiringBatch) return;
-    _isFiringBatch = true;
-
-    final availableSlots = _maxCapacity - base.preparingCount;
-    if (availableSlots <= 0) {
-      _isFiringBatch = false;
-      emit(OrderActionError(
-          orderId: '',
-          message:
-              'Capacity full (${base.preparingCount}/$_maxCapacity). Mark orders Ready or raise the limit.',
-          base: base));
-      return;
-    }
-
-    final toPromote = orderIds.take(availableSlots).toList();
-    var started = 0;
-    for (final orderId in toPromote) {
-      try {
-        final updated = await _orderRepository.acceptOrder(orderId);
-        final current = _currentLoaded;
-        if (current != null) _updateOrderInState(updated, current);
-        started++;
-      } catch (_) {}
-    }
-    _isFiringBatch = false;
-    final current = _currentLoaded;
-    if (current != null)
-      emit(OrderActionError(
-          orderId: '',
-          message: '$started ${started == 1 ? 'order' : 'orders'} started',
-          base: current));
-  }
-
-  /// Mark all orders in a batch as Ready
-  Future<void> readyBatch(List<String> orderIds) async {
-    final base = _currentLoaded;
-    if (base == null || orderIds.isEmpty) return;
-
-    var ready = 0;
-    for (final orderId in orderIds) {
-      try {
-        final updated = await _orderRepository.markReady(orderId);
-        final current = _currentLoaded;
-        if (current != null) _updateOrderInState(updated, current);
-        ready++;
-      } catch (_) {}
-    }
-
-    await _autoPromoteQueueIfNeeded(_currentLoaded);
-    final current = _currentLoaded;
-    if (current != null)
-      emit(OrderActionError(
-          orderId: '',
-          message: '$ready ${ready == 1 ? 'order' : 'orders'} ready',
-          base: current));
   }
 
   void onRealtimeEvent(Order updatedOrder, String event) {
@@ -357,9 +284,8 @@ class OrdersCubit extends Cubit<OrdersState> {
     if (base == null) return;
 
     if (event == 'new_order') {
-      final allOrders = [updatedOrder, ...base.allOrders];
+      final allOrders = [updatedOrder, ...base.allOrders.where((o) => o.id != updatedOrder.id)];
       _emitLoadedFromAll(allOrders, base.activeFilter, base.connectionState);
-      unawaited(_autoPromoteQueueIfNeeded(_currentLoaded));
 
       // Debounce voice & chime for rush bursts
       _accumulatedBurstOrders++;
@@ -381,27 +307,6 @@ class OrdersCubit extends Cubit<OrdersState> {
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
-
-  Future<void> _autoPromoteQueueIfNeeded(OrdersLoaded? base) async {
-    if (base == null || _maxCapacity <= 0) return;
-    final available = _maxCapacity - base.preparingCount;
-    if (available <= 0 || base.newOrders.isEmpty) return;
-
-    // FIFO: promote oldest placed queued order
-    final oldestQueued = List<Order>.from(base.newOrders)
-      ..sort((a, b) => a.placedAt.compareTo(b.placedAt));
-    final toPromote = oldestQueued.take(available).toList();
-
-    for (final order in toPromote) {
-      try {
-        final promoted = await _orderRepository.acceptOrder(order.id);
-        final current = _currentLoaded;
-        if (current != null) _updateOrderInState(promoted, current);
-      } catch (_) {
-        return;
-      }
-    }
-  }
 
   OrdersLoaded? get _currentLoaded {
     final s = state;
@@ -433,7 +338,7 @@ class OrdersCubit extends Cubit<OrdersState> {
       List<Order> all, OrderFilter filter, RealtimeConnectionState connState) {
     final sorted = List<Order>.from(all)
       ..sort((a, b) => b.placedAt.compareTo(a.placedAt));
-    emit(OrdersLoaded(
+    final loaded = OrdersLoaded(
       newOrders: sorted.where((o) => o.status == OrderStatus.placed).toList(),
       preparingOrders:
           sorted.where((o) => o.status == OrderStatus.accepted).toList(),
@@ -447,7 +352,37 @@ class OrdersCubit extends Cubit<OrdersState> {
       canteenOpen: _canteenOpen,
       canteenOpeningTime: _canteenOpeningTime,
       canteenClosingTime: _canteenClosingTime,
-    ));
+    );
+    emit(loaded);
+    if (loaded.overloadLevel == 3 && loaded.acceptingOrders && !_pausingForOverload && _stallControl != null) {
+      unawaited(_pauseForOverload());
+    }
+  }
+
+  Future<void> _pauseForOverload() async {
+    _pausingForOverload = true;
+    try {
+      await _stallControl!.pause(stallId: _currentStallId!, staffId: 'overload', duration: const Duration(minutes: 10));
+      await refreshStallState();
+    } on AppException catch (e) {
+      final base = _currentLoaded;
+      if (base != null) emit(OrderActionError(orderId: '', message: 'Could not pause: ${e.message}', base: base));
+    } catch (_) {
+      final base = _currentLoaded;
+      if (base != null) emit(OrderActionError(orderId: '', message: 'Pause not confirmed. Check the stall switch and retry.', base: base));
+    } finally {
+      _pausingForOverload = false;
+    }
+  }
+
+  Future<void> stopSession() async {
+    _burstDebounceTimer?.cancel();
+    _stallStateTimer?.cancel();
+    await _orderSub?.cancel();
+    await _connectionSub?.cancel();
+    await _realtimeService.disconnect();
+    _currentStallId = null;
+    emit(const OrdersInitial());
   }
 
   @override

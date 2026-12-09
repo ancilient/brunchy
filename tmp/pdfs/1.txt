@@ -1,0 +1,495 @@
+PAGE 1
+BRUNCHY
+The Simple Guide
+Vendor Batch, Kitchen & Billing - explained so easily that even a kid gets it
+For each problem: what the client wants, what we have today, how we fix it the
+easy way, a real-world example, a "like you're 10" example, a Tanglish / தமிழ்
+line, and the tech words to use with the team.
+Status pills: DONE  already works HALF  partly there MISSING  not built BUG
+broken ASK CLIENT  client must decide
+Main decision already made: the student gets a 3-digit pickup code only. No QR code.
+PAGE 2
+1. The whole idea in one story
+Imagine Murugan Anna's dosa stall in the college canteen. At 1 pm, 200 students order on their phones at
+the same time.
+Without Brunchy: 200 orders pop up one by one. Anna panics, says yes to everything, the kitchen drowns,
+students wait 40 minutes, and at night Anna sits with a calculator trying to work out how much money he
+made.
+With what the client wants:
+Groups: Brunchy puts the orders into neat groups (batches) of, say, 20.
+Look first: Anna sees "Batch A: 12 dosa, 5 idli, 3 coffee" and taps Accept only if his kitchen can handle it.
+Cook: the kitchen cooks the accepted orders.
+Pickup: the student comes and says the 3-digit code (like 427). Anna types it, sees the order, gives the
+food and taps Collected.
+Night: Anna opens one daily statement that already shows everything: sold, cancelled, refunded, fees
+and money coming to him.
+Client's golden rule: an order is "done" only when the food is in the student's hand (Collected). Accepted,
+cooking or ready does not count yet.
+LIKE YOU'RE 10
+A teacher doesn't let 200 kids into the bus at once. She
+makes lines of 20, checks there are enough seats, then
+lets one line in. When each kid gets off, she ticks their
+name. At the end of the day, her list tells her exactly
+who went where.
+TANGLISH / தமிழ்
+Ella order-um orey nerathula vandha kitchen kolappam
+aagum. Brunchy orders-a 20, 20-aa group pannum.
+Vendor paathu "OK" sonna dhaan samaikanum.
+Saapadu kaila kuduthaa dhaan order mudinjadhu.
+சாப்பாடு மாணவர் ைகயில் ேபானால் தான்
+ஆர்டர் முடிந்தது.
+2. Scoreboard: what we have vs what the client wants
+# Feature the client wants Today Who fixes
+1 Vendor looks at the orders before saying yes MISSING  app says yes automatically App
+2 Fixed-size batches (20 / 50 / 100), the same on
+every phone
+HALF  2-minute groups, saved per
+phone
+App + Backend
+3 See item totals before accepting ("35 biryani") HALF  only for food already cooking App (+ Backend)
+4 Accept all / decline all, safely HALF  accept-all can half-fail silently;
+no decline-all
+Backend + App
+5 Pause orders / delay next batch HALF  pause works, delay missing Backend + App
+6 Special notes ("less spicy") MISSING Backend + both
+apps
+7 Only collected orders count as sales BUG  dashboard counts cooking
+orders too
+Backend
+8 Pickup with the 3-digit code, no double pickup DONE -
+PAGE 3
+9 Clear "already collected" warning BUG  wrong error name in app App
+10 Works when the internet drops BUG  app lies: "will sync later" App + Backend
+11 History of who did what, and when HALF  saved, but the vendor can't see
+it
+Backend + App
+12 One end-of-day statement MISSING  (admin panel only) Backend + App
+13 Rule for food nobody collects ASK CLIENT Backend
+14 Later: pickup time slots, timeout, printer, smart
+kitchen, forecasts
+MISSING  (planned V1.5 / V2 / V3) Both
+PAGE 4
+3. Each problem, explained
+1 Look before you say yes MISSING
+CLIENT WANTS
+The vendor sees the waiting orders and decides:
+accept, wait, or decline.
+WE HAVE NOW
+Whenever there is free space in the kitchen, the app
+accepts orders by itself. The vendor never gets a
+chance to look.
+EASY FIX
+Delete the auto-accept code. New orders stay
+"waiting" until the vendor taps Accept. App-only
+change.
+REAL WORLD
+A waiter who shouts every order into the kitchen
+without asking the cook whether there's enough rice
+left.
+LIKE YOU'RE 10
+Your little brother says "YES!" to every friend who
+wants a sleepover, without asking Mom if there are
+enough beds.
+TANGLISH / தமிழ்
+Ippo app thaana "OK" solludhu. Vendor-ku paakka
+chance-e illa. Adha remove pannanum.
+முதல்ல பாரு, அப்புறம் "சரி" ெசால்லு.
+TECH WORDS FOR THE TEAM
+Remove _autoPromoteQueueIfNeeded() and all its calls in OrdersCubit (orders_cubit.dart). Update
+capacity_gate_test.dart: a new order must stay in newOrders until a vendor action.
+2 Neat groups of orders (batches) HALF
+CLIENT WANTS
+Orders grouped into batches of a size the vendor
+picks (20, 50 or 100). Same setting on every phone at
+the stall.
+WE HAVE NOW
+The app groups orders that came within 2 minutes of
+each other. The size limit is saved on each phone
+(max 50), so two phones at one stall can disagree.
+EASY FIX
+Save the batch size on the server for each stall. The
+server puts every paid order into the current batch.
+When the batch is full (or 3 minutes pass), it's ready
+for review.
+REAL WORLD
+A share-auto that leaves when all its seats are full, or
+after 3 minutes even if it's half empty.
+LIKE YOU'RE 10
+Eggs come in trays of 12. You don't carry 100 loose
+eggs; you carry trays.
+TANGLISH / தமிழ்
+Share auto maadhiri: seat full aanaa kelambum, illa 3
+nimisham aanaa kelambum. Size-a server-la vechaa
+ella phone-lum orey maadhiri irukkum.
+ஒவ்ெவாரு ெதாகுப்பிலும் 20 ஆர்டர்கள்.
+TECH WORDS FOR THE TEAM
+New batches table + stall_orders.batch_id; stalls.batch_size (1-100). assignToBatch() runs inside
+issueBills() in the payment transaction. A sweeper job (closeStaleBatches) closes half-filled batches. A
+socket event batch.ready tells the app. PATCH /vendor/stall/settings.
+PAGE 5
+3 See the shopping list before saying yes HALF
+CLIENT WANTS
+Before accepting: "Batch C - 20 orders - 35 biryani,
+25 meals, 20 dosa, 20 juice", plus notes and how
+busy the kitchen already is.
+WE HAVE NOW
+A "make list" exists, but it only adds up food already
+cooking, not the batch you're about to accept.
+EASY FIX
+A batch review sheet: tap a batch to see item totals,
+notes, "already in kitchen: 12", and buttons Accept /
+Decline / Wait.
+REAL WORLD
+A caterer reads the full menu and head-count before
+agreeing to cook for a wedding.
+LIKE YOU'RE 10
+Before saying "I'll do the homework tonight", you
+check how many pages it is.
+TANGLISH / தமிழ்
+"35 biryani, 20 juice" nu modhalla theriyanum. Apram
+dhaan "OK" sollanum.
+ஏற்கும் முன் எத்தைன உணவு என்று பார்.
+TECH WORDS FOR THE TEAM
+GET /vendor/batches returns items (SQL GROUP BY product with SUM(quantity)), notes, workload
+and pendingInKitchen. App: Batch model + BatchReviewSheet widget. A quick app-only version can
+reuse the makeList logic on the batch's orders.
+4 Accept all or decline all, safely HALF
+CLIENT WANTS
+One tap accepts the whole batch. Declining refunds
+the students and tells them clearly.
+WE HAVE NOW
+"Accept All Orders" accepts orders one by one. If
+some fail, it hides the error, so half the batch can be
+accepted without anyone knowing. There is no
+"Decline all".
+EASY FIX
+One server call that does the whole batch in one go:
+either all orders change or none do. Decline
+refunds every order in the batch.
+REAL WORLD
+Booking 5 train tickets for a family: either all 5 are
+confirmed, or you get your money back. Never 3
+tickets and 2 left on the platform.
+LIKE YOU'RE 10
+Carrying a tray of 5 glasses: you lift the whole tray,
+not 5 glasses one by one where 2 might fall without
+you noticing.
+TANGLISH / தமிழ்
+Ellam OK aaganum, illa ondrum aaga koodadhu.
+Paadhi paadhi koodadhu.
+எல்லாம் ஒன்றாக, அல்லது எதுவும் இல்ைல.
+TECH WORDS FOR THE TEAM
+Atomic DB transaction (withTx). POST /vendor/batches/:id/accept and /decline. First split
+setBillStatus into applyBillStatus(conn, ...) so it can run inside one transaction. Lock rows in id
+order (avoids deadlock). Refunds through the existing insertRefund(). Replaces the app's fireBatch loop
+that swallows errors with catch (_) {}.
+PAGE 6
+5 Pause and "wait a bit" buttons HALF
+CLIENT WANTS
+Pause new orders when the kitchen is overloaded,
+and "delay next batch" to give staff time to catch up.
+WE HAVE NOW
+Pause / close / resume / emergency stop already
+work. The "GRIDLOCK" overload level only shows
+text; it doesn't really pause. "Delay next batch"
+doesn't exist.
+EASY FIX
+Add a Delay 5 / 10 / 15 min button. The next batch
+waits until the timer ends. Make GRIDLOCK really
+pause the stall.
+REAL WORLD
+A "Back in 10 minutes" board on a shop door.
+LIKE YOU'RE 10
+"Mom, give me 10 minutes to finish this plate before
+you add more rice!"
+TANGLISH / தமிழ்
+Kitchen full-aa irundhaa "10 nimisham wait
+pannunga" nu button.
+ெகாஞ்சம் ெபாறுங்க, சைமயலைற நிரம்பி
+இருக்கு.
+TECH WORDS FOR THE TEAM
+stalls.next_batch_after + POST /vendor/batches/delay (audited). Pause already uses POST
+/vendor/stall/status. Overload level 3 should call it.
+6 "Less spicy please" notes MISSING
+CLIENT WANTS
+Show special instructions before accepting.
+WE HAVE NOW
+Students can't write a note. The database has
+nowhere to store one.
+EASY FIX
+A small "note for the kitchen" box per item in the
+student app. Show it to the vendor.
+REAL WORLD
+The sticky note on a parcel: "Fragile".
+LIKE YOU'RE 10
+Telling the ice-cream man "no nuts on mine!"
+TANGLISH / தமிழ்
+"Kaaram kammi" maadhiri note podalam.
+"காரம் குைறவு" என்று குறிப்பு.
+TECH WORDS FOR THE TEAM
+order_items.note VARCHAR(200); checkout zod schema adds note; return it in BillView.items[].note.
+PAGE 7
+7 Count money only when the food is handed over BUG
+CLIENT WANTS
+Sales = only collected orders. Never count an order
+as revenue just because it was placed or accepted.
+WE HAVE NOW
+The dashboard counts accepted, cooking and ready
+orders as sales. If an order is later cancelled, the
+number was wrong.
+EASY FIX
+Change one line so only collected orders count.
+Show "in kitchen" as a separate number.
+REAL WORLD
+Counting cricket runs before the batsman reaches the
+crease. He might get run out.
+LIKE YOU'RE 10
+Counting your birthday chocolates as yours before
+the party. Some guests might not come!
+TANGLISH / தமிழ்
+Kaila kuduthaa dhaan kaasu-nu count pannanum.
+ெகாடுத்த பிறகு தான் விற்பைன.
+TECH WORDS FOR THE TEAM
+reports.ts: COUNTED = "('collected')"; add an inProgress figure. Update reports.test.ts.
+8 Pickup with the 3-digit code DONE
+CLIENT WANTS
+Student says the code, vendor types it, sees the exact
+order, gives the food, taps Collected. Time and staff
+are saved. No double pickup.
+WE HAVE NOW
+All of this already works on the server: 3-digit
+code, a lock after too many wrong tries, no double
+collect, time and staff recorded.
+EASY FIX
+Nothing big. Show a "PAID" chip on the pickup
+screen. No QR (client decision).
+REAL WORLD
+A token number at a bakery counter: "427?" "Yes!"
+Here's your cake.
+LIKE YOU'RE 10
+A secret password to get your lunchbox from the
+locker.
+TANGLISH / தமிழ்
+Student 3 number sollanum, vendor type pannanum,
+saapadu kudukkanum. Idhu ippove work aagudhu.
+மூன்று இலக்க எண் ெசான்னால் உணவு
+கிைடக்கும்.
+TECH WORDS FOR THE TEAM
+pickup_code CHAR(3), GET /vendor/bills/lookup?code=, POST /vendor/bills/:id/handover,
+code_attempts / code_locked_until, collected_at, collected_by, audit().
+PAGE 8
+9 "Already collected" warning shows the wrong message BUG
+CLIENT WANTS
+A clear warning if the code is wrong, cancelled,
+refunded or already collected.
+WE HAVE NOW
+The server says ALREADY_COLLECTED, but the app
+listens for ORDER_ALREADY_COLLECTED. The names
+don't match, so the vendor sees a confusing generic
+error.
+EASY FIX
+Make the app listen for the right name. A one-line
+app fix.
+REAL WORLD
+Calling "Ramesh!" when the person's name is
+"Ramesh Kumar". He doesn't turn around.
+LIKE YOU'RE 10
+Mom says "come for dinner", but you're only
+listening for "come for food". You miss dinner!
+TANGLISH / தமிழ்
+Server oru per solludhu, app vera per
+edhirpaakudhu. Per match aaganum.
+ெபயர் ெபாருந்தவில்ைல, அைத சரி ெசய்.
+TECH WORDS FOR THE TEAM
+handover_service.dart: also handle ALREADY_COLLECTED, BILL_NOT_ACTIVE, CODE_WRONG and
+CODE_LOCKED. This is an error-code contract mismatch.
+10 When the internet drops, the app fibs BUG
+CLIENT WANTS
+A backup flow when the network or phone fails, with
+the record fixed later.
+WE HAVE NOW
+On any network error the app says "Handover will
+sync when connected". But nothing is saved, so the
+handover is lost.
+EASY FIX
+Step 1 (today): show an honest message, "Not saved,
+try again". Step 2: really save it on the phone and
+send it when the internet is back.
+REAL WORLD
+A postman who says "I'll deliver it tomorrow" and
+then throws the letter away.
+LIKE YOU'RE 10
+Saying "I'll remember to tell Mom" and forgetting.
+Better to write it on paper and give it to her later.
+TANGLISH / தமிழ்
+"Apram sync aagum" nu poi solla koodadhu. Phone-
+la save panni, net vandhaa anuppanum.
+ெபாய் ெசால்லாேத, ேசமித்து பிறகு அனுப்பு.
+TECH WORDS FOR THE TEAM
+Offline queue in local storage, replayed on reconnect. handover accepts offlineAt and stores
+collected_offline_at (audit handover_offline). It shows under Exceptions in the closing statement.
+PAGE 9
+11 Who did what, and when (history) HALF
+CLIENT WANTS
+A time and a person recorded for every change, and
+a safe way to correct mistakes.
+WE HAVE NOW
+The server already writes every change to an audit
+log, but the vendor can't see it. There's no official "fix
+a mistake" button.
+EASY FIX
+A "History" section on each order. A "manual collect"
+action that only trusted staff can use, and it is
+logged.
+REAL WORLD
+CCTV in a shop: it was always recording, now we add
+a screen to watch it.
+LIKE YOU'RE 10
+The class register shows who marked you present
+and at what time.
+TANGLISH / தமிழ்
+Yaar, eppo, enna panninaanga nu ellaam record
+irukku. Adha vendor-ku kaattanum.
+யார், எப்ேபாது, என்ன ெசய்தார்கள்.
+TECH WORDS FOR THE TEAM
+audit_log table. GET /vendor/bills/:id/history. POST /vendor/bills/:id/manual-collect behind a
+new permission correctOrders.
+12 One end-of-day statement MISSING
+CLIENT WANTS
+One screen at closing time: orders (placed, accepted,
+collected, cancelled, pending), sales, payments,
+refunds, fees and taxes, expected payout, and
+problems.
+WE HAVE NOW
+The vendor sees only a sales dashboard. Settlement
+(payout) numbers exist, but only in the admin
+panel.
+EASY FIX
+A "Close day" screen built from data we already
+store. Reuse the admin payout formula so both
+numbers always match.
+REAL WORLD
+The shopkeeper's night-time kanakku notebook, but
+filled in automatically.
+LIKE YOU'RE 10
+Your piggy-bank report: money in, money out, what's
+left.
+TANGLISH / தமிழ்
+Raathiri calculator vechu kanakku poda vendaam. Oru
+page-la ellaa kanakkum varum.
+ஒேர பக்கத்தில் அன்ைறய முழு கணக்கு.
+TECH WORDS FOR THE TEAM
+GET /vendor/reports/closing?date= + POST /vendor/day/close (day_closings snapshot). Reuse
+settlementFigures() from routes/admin/money.ts. Example check: 186 placed, 179 collected, 7 cancelled,
+sales Rs. 12,450 (collected only), refunds Rs. 250 shown separately.
+PAGE 10
+13 Food that nobody picks up ASK CLIENT
+CLIENT ASKS
+"What happens if the student does not collect the
+order?"
+WE HAVE NOW
+No rule. The order sits as "Ready" forever.
+SUGGESTED RULE
+At day close, mark it "Not collected" (no automatic
+refund). It shows under Exceptions, and the admin
+can refund if needed.
+REAL WORLD
+An uncollected dry-cleaning shirt: the shop keeps a
+record and decides later.
+LIKE YOU'RE 10
+If you leave your lunch at school, the teacher writes
+your name on it in the lost-and-found book.
+TANGLISH / தமிழ்
+Vaangaama pona order-ku enna pannanum nu client
+dhaan sollanum.
+வாங்காத ஆர்டருக்கு விதி ேவண்டும்.
+TECH WORDS FOR THE TEAM
+At closeDay(): ready bills become expired with cancel_reason = 'NOT_COLLECTED', audited as
+bill_not_collected.
+14 Later upgrades (V1.5, V2, V3) LATER
+Feature In one line Like you're 10
+Pickup time slots + slot
+capacity (V1.5)
+Only N orders allowed per 15-minute pickup
+window
+Only 10 kids per swing turn
+Acceptance timeout (V1.5) If the vendor ignores a batch, remind them,
+then auto-decline and refund
+If you don't answer the doorbell,
+the courier leaves a note
+Printer (V1.5) Optional kitchen slip or receipt; never blocks
+the app
+A sticker on your lunchbox
+Workload score (V2) Biryani counts as "heavier" than juice A big homework page counts more
+than a small one
+Wait estimates + analytics
+(V2)
+"Ready in ~12 min", rush-hour charts The weather report, but for food
+Forecasts (V3) "Tomorrow expect 40 biryani at 1 pm" Mom buys more milk before guests
+come
+Tanglish: Idhellam piragu. Modhalla V1 (mel irukkura 1-13) mudikkanum.
+PAGE 11
+4. The plan for the team (easy order)
+Step What Who Size
+1 Fix the "already collected" name and the fake offline message (problems 9,
+10 step 1)
+App Tiny
+2 Sales = collected only (problem 7) Backend Tiny
+3 Remove auto-accept (problem 1) App Small
+4 Database: batches table, batch size, notes, day closings Backend Small
+5 Server batches + batch list + review sheet (problems 2, 3) Backend + App Medium
+6 Safe accept-all / decline-all + delay (problems 4, 5) Backend + App Medium
+7 Notes for the kitchen (problem 6) Backend + both
+apps
+Small
+8 Offline save + history + manual collect (problems 10, 11) Backend + App Medium
+9 Closing statement + close day (problems 12, 13) Backend + App Medium
+10 V1.5 / V2 / V3 (problem 14) Both Later
+Deploy tip: release the backend changes before the app update that removes auto-accept. The old app
+keeps working because the new fields are only additions.
+5. Questions to ask the client
+Question Our suggestion
+Number code or QR? Decided: 3-digit code only.
+Pay at the counter allowed? No. Online prepaid only for now.
+When does the kitchen see a batch? When the vendor accepts it.
+Can the vendor accept part of a batch? Yes: untick some orders, and those get refunded.
+Student never collects? "Not collected" at day close, no automatic refund, admin decides.
+Printer in the first release? No, add later.
+Who can correct an order? Trusted staff (a special permission) and the admin. Always logged.
+6. Tech words cheat-sheet
+Word Simple meaning In our code
+Batch A group of orders reviewed together batches table, batch_id
+Bill / stall order One student's order at one stall stall_orders
+Pickup code The 3-digit secret number pickup_code
+PAGE 12
+Status Where the order is: new, accepted, preparing, ready,
+collected...
+stall_orders.status
+Transaction
+(atomic)
+All steps happen, or none do withTx()
+Row lock /
+deadlock
+"I'm using this row, wait" / two people each waiting for
+the other forever
+FOR UPDATE, lockBill()
+Audit log The CCTV diary of every change audit_log, audit()
+Endpoint / API A door the app knocks on to ask the server something routes/vendor.ts
+Migration A script that adds new columns or tables to the
+database
+database/migrations/012_...sql
+Socket event The server tapping the app on the shoulder:
+"something changed!"
+bill.new, batch.ready
+Cubit The app's brain for one screen OrdersCubit
+Settlement /
+payout
+The money Brunchy sends to the vendor settlements,
+settlementFigures()
+Error code The exact name of a problem that app and server
+both agree on
+ALREADY_COLLECTED
+Offline queue A to-do list saved on the phone until the internet
+comes back
+local storage + replay on reconnect
+More detail: Brunchy_Implementation_Guide.pdf (full plan) and Brunchy_Backend_Change_Guide.pdf (backend code).
