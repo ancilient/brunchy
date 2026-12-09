@@ -3,31 +3,41 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class C {
-  static const cream = Color(0xFFFAF2E4); // bg-[#FAF2E4] — small warm fills (tiles, chips)
+  // Honey & brown theme (Figma "Brunchy colors – Honey & brown"). Strictly no orange: the old names stay so
+  // every screen picks up the new colours, but each now holds a white / honey yellow / brown shade.
+  static const cream = Color(0xFFFFF9E8); // small warm fills (tiles, chips)
   static const page = Colors.white; // background of every page, the header and the splash
-  static const brand = Color(0xFFE63E11); // #E63E11
-  static const brandLight = Color(0xFFFF6E40); // #FF6E40
-  static const indigoBrand = Color(0xFF3A3D9E); // #3A3D9E
+  static const brand = Color(0xFF3B2A20); // espresso brown: active states, accents
+  static const brandLight = Color(0xFF6B4A35); // cocoa brown
+  static const indigoBrand = Color(0xFF3B2A20);
   static const white = Colors.white;
 
-  static const slate900 = Color(0xFF0F172A), slate800 = Color(0xFF1E293B), slate700 = Color(0xFF334155),
-      slate600 = Color(0xFF475569), slate500 = Color(0xFF64748B), slate400 = Color(0xFF94A3B8),
-      slate300 = Color(0xFFCBD5E1), slate200 = Color(0xFFE2E8F0), slate100 = Color(0xFFF1F5F9), slate50 = Color(0xFFF8FAFC);
-  static const amber50 = Color(0xFFFFFBEB), amber100 = Color(0xFFFEF3C7), amber200 = Color(0xFFFDE68A), amber300 = Color(0xFFFCD34D),
-      amber500 = Color(0xFFF59E0B), amber600 = Color(0xFFD97706), amber700 = Color(0xFFB45309), amber800 = Color(0xFF92400E), amber900 = Color(0xFF78350F);
-  static const orange50 = Color(0xFFFFF7ED), orange100 = Color(0xFFFFEDD5), orange200 = Color(0xFFFED7AA), orange500 = Color(0xFFF97316);
+  // Named palette.
+  static const honey = Color(0xFFF6C343), honeyLight = Color(0xFFFFE9A8), honeySoft = Color(0xFFF9D877);
+  static const espresso = Color(0xFF3B2A20), cocoa = Color(0xFF6B4A35), caramel = Color(0xFF8C6239), tan = Color(0xFFEADBC8);
+
+  static const slate900 = Color(0xFF2B201A), slate800 = Color(0xFF3B2A20), slate700 = Color(0xFF5A4636),
+      slate600 = Color(0xFF6E5D50), slate500 = Color(0xFF857467), slate400 = Color(0xFFA6998D),
+      slate300 = Color(0xFFCFC4B8), slate200 = Color(0xFFE8DFD3), slate100 = Color(0xFFF4EEE6), slate50 = Color(0xFFFAF7F2);
+  static const amber50 = Color(0xFFFFF9E8), amber100 = Color(0xFFFFF1C7), amber200 = Color(0xFFFFE9A8), amber300 = Color(0xFFF9D877),
+      amber500 = Color(0xFFF6C343), amber600 = Color(0xFF8C6239), amber700 = Color(0xFF6B4A35), amber800 = Color(0xFF5A3E2B), amber900 = Color(0xFF3B2A20);
+  static const orange50 = Color(0xFFFFF9E8), orange100 = Color(0xFFFFF1C7), orange200 = Color(0xFFFFE9A8), orange500 = Color(0xFFD9A521);
   static const emerald50 = Color(0xFFECFDF5), emerald100 = Color(0xFFD1FAE5), emerald200 = Color(0xFFA7F3D0), emerald500 = Color(0xFF10B981),
       emerald600 = Color(0xFF059669), emerald700 = Color(0xFF047857), emerald800 = Color(0xFF065F46);
   static const rose50 = Color(0xFFFFF1F2), rose200 = Color(0xFFFECDD3), rose600 = Color(0xFFE11D48), rose700 = Color(0xFFBE123C);
-  static const purple100 = Color(0xFFF3E8FF), purple500 = Color(0xFFA855F7), purple700 = Color(0xFF7E22CE), purple800 = Color(0xFF6B21A8);
-  static const indigo50 = Color(0xFFEEF2FF), indigo100 = Color(0xFFE0E7FF), indigo600 = Color(0xFF4F46E5);
+  static const purple100 = Color(0xFFF4EEE6), purple500 = Color(0xFFC9971F), purple700 = Color(0xFF6B4A35), purple800 = Color(0xFF5A3E2B);
+  static const indigo50 = Color(0xFFFFF9E8), indigo100 = Color(0xFFFFF1C7), indigo600 = Color(0xFF3B2A20);
   static const blue50 = Color(0xFFEFF6FF), blue200 = Color(0xFFBFDBFE), blue500 = Color(0xFF3B82F6), blue600 = Color(0xFF2563EB);
-  static const purple50 = Color(0xFFFAF5FF), purple200 = Color(0xFFE9D5FF), purple600 = Color(0xFF9333EA);
+  static const purple50 = Color(0xFFFAF7F2), purple200 = Color(0xFFE8DFD3), purple600 = Color(0xFF8C6239);
   static const sky50 = Color(0xFFF0F9FF), sky200 = Color(0xFFBAE6FD), sky600 = Color(0xFF0284C7);
   static const emeraldBorder = Color(0xFFA7F3D0);
 
-  static const brandGradient = LinearGradient(colors: [brandLight, brand]); // from-[#FF6E40] to-[#E63E11]
-  static const brandGradientDiag = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [brandLight, brand]);
+  // Main buttons are honey yellow with espresso text.
+  static const brandGradient = LinearGradient(colors: [honey, honey]);
+  static const brandGradientDiag = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [honeySoft, honey]);
+
+  /// The soft shadow that replaced card borders in the redesign.
+  static List<BoxShadow> softShadow([double a = 0.06]) => [BoxShadow(color: Color.fromRGBO(43, 29, 22, a), blurRadius: 24, offset: const Offset(0, 8))];
 
   static Color hex(String h) => Color(int.parse('FF${h.replaceFirst('#', '')}', radix: 16));
   static Color a(Color c, double opacity) => c.withValues(alpha: opacity);
@@ -35,16 +45,16 @@ class C {
 
 enum F { sans, display, mono }
 
-/// Text in the app's fonts: Inter (body), Poppins (font-display / headings), JetBrains Mono (font-mono).
+/// Text in the app's single font, Poppins. The F values are kept so call sites stay the same.
 TextStyle ts(double size, {FontWeight w = FontWeight.w400, Color color = C.slate900, F font = F.sans, double? spacing, double? height}) {
   final base = TextStyle(fontSize: size, fontWeight: w, color: color, letterSpacing: spacing, height: height);
   switch (font) {
     case F.display:
       return GoogleFonts.poppins(textStyle: base);
     case F.mono:
-      return GoogleFonts.jetBrainsMono(textStyle: base);
     case F.sans:
-      return GoogleFonts.inter(textStyle: base);
+      // One font across the app (Poppins), as in the redesign.
+      return GoogleFonts.poppins(textStyle: base);
   }
 }
 
@@ -56,7 +66,7 @@ const w4 = FontWeight.w400, w5 = FontWeight.w500, w6 = FontWeight.w600, w7 = Fon
 
 /// Tappable box with a press-shrink like `active:scale-[0.98]`.
 class Tap extends StatefulWidget {
-  const Tap({super.key, required this.child, this.onTap, this.scale = 0.98});
+  const Tap({super.key, required this.child, this.onTap, this.scale = 0.97});
   final Widget child;
   final VoidCallback? onTap;
   final double scale;
@@ -74,12 +84,18 @@ class _TapState extends State<Tap> {
       onTapDown: widget.onTap == null ? null : (_) => setState(() => _down = true),
       onTapUp: (_) => setState(() => _down = false),
       onTapCancel: () => setState(() => _down = false),
-      child: AnimatedScale(scale: _down ? widget.scale : 1.0, duration: const Duration(milliseconds: 100), child: widget.child),
+      child: AnimatedScale(
+        scale: _down ? widget.scale : 1.0,
+        // Presses in quickly, then springs back with a tiny overshoot.
+        duration: Duration(milliseconds: _down ? 90 : 220),
+        curve: _down ? Curves.easeOut : Curves.easeOutBack,
+        child: widget.child,
+      ),
     );
   }
 }
 
-/// Orange gradient button used for the main actions.
+/// Honey yellow button used for the main actions (espresso text on it).
 class GradientButton extends StatelessWidget {
   const GradientButton({super.key, required this.child, this.onTap, this.radius = 16, this.padding = const EdgeInsets.symmetric(vertical: 14), this.shadow = true});
   final Widget child;
@@ -96,7 +112,7 @@ class GradientButton extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: C.brandGradient,
           borderRadius: BorderRadius.circular(radius),
-          boxShadow: shadow ? [BoxShadow(color: C.a(C.orange500, 0.25), blurRadius: 15, offset: const Offset(0, 8))] : null,
+          boxShadow: shadow ? [BoxShadow(color: C.a(C.espresso, 0.22), blurRadius: 15, offset: const Offset(0, 8))] : null,
         ),
         child: Center(child: child),
       ),
@@ -104,12 +120,13 @@ class GradientButton extends StatelessWidget {
   }
 }
 
-/// White rounded card with the light amber border (`bg-white rounded-3xl border border-amber-200/80`).
+/// White rounded card with a soft shadow.
 BoxDecoration card({double radius = 24, Color color = Colors.white, Color? border, double borderWidth = 1, List<BoxShadow>? shadow}) => BoxDecoration(
       color: color,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: border ?? C.a(C.amber200, 0.8), width: borderWidth),
-      boxShadow: shadow ?? [BoxShadow(color: C.a(Colors.black, 0.04), blurRadius: 3, offset: const Offset(0, 1))],
+      // Borders became soft shadows in the redesign; a border is drawn only when a caller asks for one.
+      border: border == null ? null : Border.all(color: border, width: borderWidth),
+      boxShadow: shadow ?? C.softShadow(),
     );
 
 /// Small pill label (`px-2 py-0.5 rounded-md text-[10px] font-bold`).
@@ -121,7 +138,45 @@ Widget pill(String text, {required Color bg, required Color fg, double size = 10
 
 Widget dot(Color c, [double s = 8]) => Container(width: s, height: s, decoration: BoxDecoration(color: c, shape: BoxShape.circle));
 
-/// The emoji a dish is drawn with (the app bundles no food photos). Used on the menu and in the cart.
+/// The bundled photo for a dish (assets/food), guessed from its name, or null when there is none
+/// (then the emoji below is drawn). Used on the menu, in search results and in the cart.
+String? foodPhoto(String name) {
+  final n = name.toLowerCase();
+  bool has(List<String> words) => words.any(n.contains);
+  String a(String f) => 'assets/food/$f.jpg';
+  if (has(['chicken burger'])) return a('chicken_burger');
+  if (has(['veg burger', 'aloo'])) return a('veg_burger');
+  if (has(['burger'])) return a('cheese_burger');
+  if (has(['fries'])) return a('fries');
+  if (has(['samosa'])) return a('samosa');
+  if (has(['mango'])) return a('mango_juice');
+  if (has(['watermelon'])) return a('watermelon_juice');
+  if (has(['cold coffee', 'iced coffee', 'shake'])) return a('cold_coffee');
+  if (has(['chai', 'tea'])) return a('chai');
+  if (has(['egg parotta', 'kothu'])) return a('egg_parotta');
+  if (has(['parotta', 'paratha'])) return a('parotta');
+  if (has(['sandwich', 'grill'])) return a('sandwich');
+  if (has(['dosa', 'idli', 'uttapam'])) return a('dosa');
+  if (has(['thali', 'meals'])) return a('thali');
+  return null;
+}
+
+/// A dish's picture: its server photo, else the bundled photo, else its emoji on a cream tile.
+Widget foodImage(String name, {String? url, double size = 56, double radius = 16}) {
+  final asset = foodPhoto(name);
+  Widget emoji() => Container(
+        width: size, height: size, color: C.cream, alignment: Alignment.center,
+        child: Text(foodEmoji(name), style: TextStyle(fontSize: size * 0.5)),
+      );
+  final Widget img = url != null && url.isNotEmpty
+      ? Image.network(url, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => asset != null ? Image.asset(asset, width: size, height: size, fit: BoxFit.cover) : emoji())
+      : asset != null
+          ? Image.asset(asset, width: size, height: size, fit: BoxFit.cover, filterQuality: FilterQuality.medium)
+          : emoji();
+  return ClipRRect(borderRadius: BorderRadius.circular(radius), child: SizedBox(width: size, height: size, child: img));
+}
+
+/// The emoji a dish is drawn with when there is no photo for it.
 String foodEmoji(String name) {
   final n = name.toLowerCase();
   bool has(List<String> words) => words.any(n.contains);
@@ -159,7 +214,7 @@ Widget brandLogo(double size) => Container(
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: C.a(const Color(0xFFF59E0B), 0.3), blurRadius: size * 0.28, offset: Offset(0, size * 0.1))],
+        boxShadow: [BoxShadow(color: C.a(C.honey, 0.35), blurRadius: size * 0.28, offset: Offset(0, size * 0.1))],
       ),
       child: Image.asset('assets/brand/logo.png', width: size, height: size, filterQuality: FilterQuality.medium),
     );

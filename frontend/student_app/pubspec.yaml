@@ -1,7 +1,7 @@
 name: brunchy
 description: Brunchy campus canteen ordering app (Flutter version of the React app).
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: '>=3.6.0 <4.0.0'
@@ -34,6 +34,10 @@ flutter:
     - assets/payment/
     - assets/brand/logo.png
     - assets/stalls/
+    - assets/stall_photos/
+    - assets/food/
+    - assets/services/
+    - assets/brand/tamil_breakfast.jpg
 
 # Yellow burger app icon (the real full-bleed square logo, app icon/original). Run: dart run flutter_launcher_icons
 # The adaptive background is the icon's own yellow, so the inset foreground blends into it seamlessly.

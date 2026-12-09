@@ -1,3 +1,4 @@
+import 'dart:async';
 // OrdersPage.tsx and ProfilePage.tsx
 import 'dart:ui' show ImageFilter;
 
@@ -9,6 +10,8 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../state/models.dart';
 import '../ui/icons.dart';
+import '../ui/motion.dart';
+import '../ui/states.dart';
 import '../ui/theme.dart';
 
 class OrdersPage extends StatelessWidget {
@@ -33,7 +36,7 @@ class OrdersPage extends StatelessWidget {
               child: Row(children: [
                 Tap(
                   onTap: onBackToMenu,
-                  child: Container(width: 32, height: 32, decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: C.amber200)),
+                  child: Container(width: 32, height: 32, decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
                       child: const Center(child: LIcon('ArrowLeft', size: 16, color: C.slate700))),
                 ),
                 const SizedBox(width: 8),
@@ -47,32 +50,152 @@ class OrdersPage extends StatelessWidget {
                   onTap: onOpenCustomerCare,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(color: C.orange50, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.orange200)),
+                    decoration: BoxDecoration(color: C.orange50, borderRadius: BorderRadius.circular(16)),
                     child: Row(children: [const LIcon('HelpCircle', size: 16, color: C.brand), const SizedBox(width: 6), txt('Customer Care', 12, w: w7, color: C.brand)]),
                   ),
                 ),
               ]),
             ),
-            if (bills.isEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 80),
-                decoration: card(border: C.a(C.amber200, 0.6)),
-                child: Column(children: [
-                  Container(width: 64, height: 64, decoration: const BoxDecoration(color: C.cream, shape: BoxShape.circle),
-                      child: const Center(child: LIcon('ShoppingBag', size: 32, color: C.brand))),
-                  const SizedBox(height: 12),
-                  txt('No Orders Yet', 16, w: w7, color: C.slate800),
-                  const SizedBox(height: 4),
-                  txt('Order from the canteen to receive your 3-digit pickup code!', 12, color: C.slate500, align: TextAlign.center),
-                  const SizedBox(height: 20),
-                  GradientButton(onTap: onBackToMenu, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10), child: txt('Explore Menu', 12, w: w7, color: Colors.white)),
-                ]),
+            if (bills.isEmpty && !s.ordersLoaded)
+              // Orders are still on their way from the server: placeholders, not a "no orders" message.
+              const SkeletonScope(child: Column(children: [SkeletonBillCard(), SizedBox(height: 16), SkeletonBillCard()]))
+            else if (bills.isEmpty)
+              FriendlyEmpty(
+                icon: 'FileText',
+                title: 'No orders yet',
+                line: 'Order from the canteen and your 3-digit pickup code will show up right here.',
+                buttonLabel: 'Explore Menu',
+                onButton: onBackToMenu,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
               )
             else
               for (final b in bills) Padding(padding: const EdgeInsets.only(bottom: 16), child: _BillCard(bill: b)),
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// The live order's pickup code: honey digit tiles on a dark brown card. Empty code = dashed "?" tiles while
+/// the stall has not accepted yet.
+class _PickupCodePanel extends StatelessWidget {
+  const _PickupCodePanel({required this.code, required this.stallName});
+  final String code;
+  final String stallName;
+
+  @override
+  Widget build(BuildContext context) {
+    final has = code.isNotEmpty;
+    final digits = has ? code.split('') : const ['?', '?', '?'];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: C.espresso, borderRadius: BorderRadius.circular(22)),
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned(right: -70, top: -70, child: Container(width: 150, height: 150, decoration: BoxDecoration(shape: BoxShape.circle, color: C.a(C.honey, 0.10)))),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          txt('PICKUP CODE', 10, w: w6, color: C.tan, spacing: 1.6),
+          const SizedBox(height: 10),
+          // The code fades and grows in the moment the stall accepts and it arrives.
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 450),
+            switchInCurve: Curves.easeOutBack,
+            transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: ScaleTransition(alignment: Alignment.centerLeft, scale: Tween(begin: 0.7, end: 1.0).animate(anim), child: child)),
+            child: Row(key: ValueKey('code-$code'), children: [
+              for (var i = 0; i < digits.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Container(
+                  width: 58,
+                  height: 68,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: has ? C.honey : null,
+                    borderRadius: BorderRadius.circular(16),
+                    border: has ? null : Border.all(color: C.a(C.honey, 0.45), width: 1.5),
+                  ),
+                  child: txt(digits[i], has ? 40 : 30, w: w8, color: has ? C.espresso : C.a(C.honey, 0.5), font: F.display),
+                ),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 10),
+          txt(has ? 'Say this code at the $stallName counter.' : 'Your code appears here as soon as the stall accepts.', 11.5, color: C.tan),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// A ring that counts down to the stall's estimated ready time, ticking every second.
+class _LiveCountdown extends StatefulWidget {
+  const _LiveCountdown({required this.readyAt, required this.totalMins, required this.ready, this.readyLabel});
+  final DateTime? readyAt;
+  final int totalMins;
+  final bool ready;
+  final String? readyLabel;
+  @override
+  State<_LiveCountdown> createState() => _LiveCountdownState();
+}
+
+class _LiveCountdownState extends State<_LiveCountdown> {
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && !widget.ready) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = math.max(1, widget.totalMins * 60);
+    final left = widget.ready || widget.readyAt == null ? 0 : math.max(0, widget.readyAt!.difference(DateTime.now()).inSeconds);
+    final frac = widget.ready ? 1.0 : widget.readyAt == null ? 0.0 : (1 - left / total).clamp(0.0, 1.0);
+    final mm = (left ~/ 60).toString().padLeft(2, '0'), ss = (left % 60).toString().padLeft(2, '0');
+    final overdue = !widget.ready && widget.readyAt != null && left == 0;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: C.slate50, borderRadius: BorderRadius.circular(20)),
+      child: Row(children: [
+        SizedBox(
+          width: 84,
+          height: 84,
+          child: Stack(alignment: Alignment.center, children: [
+            SizedBox.expand(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: frac),
+                duration: const Duration(milliseconds: 900),
+                builder: (_, v, __) => CircularProgressIndicator(value: v, strokeWidth: 8, strokeCap: StrokeCap.round, color: C.honey, backgroundColor: C.amber100),
+              ),
+            ),
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              txt(widget.ready ? 'Done' : overdue ? 'Soon' : '$mm:$ss', 17, w: w8, color: C.espresso, font: F.display),
+              txt(widget.ready ? 'all set' : overdue ? 'almost' : 'min left', 9, color: C.slate600),
+            ]),
+          ]),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            txt(widget.ready ? 'Ready to collect' : 'Cooking your order', 14, w: w7, color: C.espresso),
+            const SizedBox(height: 3),
+            txt(
+              widget.ready
+                  ? 'Your food is waiting at the counter.'
+                  : 'Fresh and hot. Expected around ${widget.readyLabel ?? 'a few minutes'}. We will tell you the moment it is ready.',
+              11.5, color: C.slate600, height: 1.45),
+          ]),
+        ),
+      ]),
     );
   }
 }
@@ -98,7 +221,7 @@ class _BillCard extends StatelessWidget {
     } else if (isReady) {
       badge = _Pulse(child: _statusPill('Ready! Collect now', C.emerald100, C.emerald800, const LIcon('Check', size: 14, color: C.emerald600)));
     } else if (isAccepted) {
-      badge = _statusPill('Accepted & Cooking', C.emerald100, C.emerald800, const LIcon('Sparkles', size: 14, color: C.emerald600));
+      badge = _statusPill('Accepted & Cooking', C.emerald100, C.emerald800, const LIcon('Flame', size: 14, color: C.emerald600));
     } else if (isCompleted) {
       badge = _statusPill('Handed Over', C.slate200, C.slate700, const LIcon('Check', size: 14, color: C.slate700));
     } else if (isRefunded) {
@@ -128,29 +251,14 @@ class _BillCard extends StatelessWidget {
         ]),
       );
     } else if (isWaiting) {
-      codeBox = Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(children: [
-          txt('Order sent; waiting for the stall to accept...', 12, w: w7, color: C.amber900, align: TextAlign.center),
-          const SizedBox(height: 4),
-          txt('Stall staff has been alerted. Your 3-digit pickup code will appear right here as soon as accepted.', 11, color: C.slate500, align: TextAlign.center),
-        ]),
-      );
+      codeBox = _PickupCodePanel(code: '', stallName: b.stallName);
     } else {
-      codeBox = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            txt('COUNTER PICKUP CODE:', 10, w: w7, color: C.slate500, spacing: 0.5),
-            const SizedBox(height: 2),
-            txt(b.pickupCode.isEmpty ? '---' : b.pickupCode, 36, w: w8, font: F.mono, color: C.brand, spacing: 3.6),
-          ]),
-        ),
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          txt('Estimated Time:', 10, w: w6, color: C.slate500),
-          txt('~${b.estimatedTimeMins} mins (${b.estimatedReadyTime ?? 'Ready soon'})', 12, w: w7, font: F.mono),
-          const SizedBox(height: 2),
-          txt('Tell this code to counter staff', 10, w: w5, color: C.emerald700),
-        ]),
+      codeBox = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _PickupCodePanel(code: b.pickupCode, stallName: b.stallName),
+        if (!isCompleted) ...[
+          const SizedBox(height: 12),
+          _LiveCountdown(readyAt: b.estimatedReadyAt, totalMins: b.estimatedTimeMins, ready: isReady, readyLabel: b.estimatedReadyTime),
+        ],
       ]);
     }
 
@@ -172,15 +280,25 @@ class _BillCard extends StatelessWidget {
       // 3-digit pickup code box
       Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: C.a(C.orange50, 0.5), border: const Border(bottom: BorderSide(color: C.orange100))),
+        decoration: BoxDecoration(color: isRefunded || isExpired ? C.slate50 : Colors.white, border: const Border(bottom: BorderSide(color: C.slate100))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          codeBox,
+          if ((isWaiting || isAccepted) && !isCompleted && !isRefunded && !isExpired) ...[
+            OrderStatusProgress(step: isReady ? 2 : isAccepted ? 1 : 0),
+            const SizedBox(height: 12),
+          ],
+          // Waiting message -> pickup code: a soft cross-fade instead of a jump.
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 400),
+            reverseDuration: const Duration(milliseconds: 150),
+            transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: SizeTransition(sizeFactor: anim, alignment: Alignment.topCenter, child: child)),
+            child: KeyedSubtree(key: ValueKey(isWaiting ? 'waiting' : isRefunded || isExpired ? 'closed' : 'code'), child: codeBox),
+          ),
           if (isAccepted && !isCompleted)
             Container(
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: C.a(Colors.white, 0.8), borderRadius: BorderRadius.circular(12), border: Border.all(color: C.a(C.amber200, 0.5))),
-              child: txt('💡 Note: Works when the order is Ready. The vendor types it to hand over your food.', 10, color: C.slate500),
+              decoration: BoxDecoration(color: C.slate50, borderRadius: BorderRadius.circular(12)),
+              child: txt('Note: the code works once the order is Ready. The stall types it in to hand over your food.', 10, color: C.slate500),
             ),
         ]),
       ),
@@ -259,9 +377,9 @@ class _BillCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 18),
                 decoration: BoxDecoration(gradient: C.brandGradient, borderRadius: BorderRadius.circular(99)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const LIcon('Check', size: 14, color: Colors.white, strokeWidth: 3),
+                  const LIcon('Check', size: 14, color: C.espresso, strokeWidth: 3),
                   const SizedBox(width: 6),
-                  Flexible(child: txt('Go to the counter and say code ${b.pickupCode}', 12, w: w7, color: Colors.white, align: TextAlign.center)),
+                  Flexible(child: txt('Go to the counter and say code ${b.pickupCode}', 12, w: w7, color: C.espresso, align: TextAlign.center)),
                 ]),
               ),
             ),
@@ -274,8 +392,7 @@ class _BillCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: isCompleted ? C.a(C.slate100, 0.7) : Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: isCompleted ? C.slate300 : isWaiting ? C.amber300 : C.orange200),
-        boxShadow: isCompleted ? null : [BoxShadow(color: C.a(Colors.black, isWaiting ? 0.05 : 0.08), blurRadius: isWaiting ? 3.0 : 8.0, offset: const Offset(0, 2))],
+        boxShadow: isCompleted ? null : C.softShadow(isWaiting ? 0.06 : 0.09),
       ),
       child: Stack(children: [
         content,
@@ -435,9 +552,9 @@ class ProfilePage extends StatelessWidget {
                 Container(
                   width: 56, height: 56,
                   decoration: BoxDecoration(gradient: C.brandGradientDiag, borderRadius: BorderRadius.circular(16),
-                      boxShadow: [BoxShadow(color: C.a(C.orange500, 0.2), blurRadius: 6, offset: const Offset(0, 4))]),
+                      boxShadow: [BoxShadow(color: C.a(C.espresso, 0.15), blurRadius: 6, offset: const Offset(0, 4))]),
                   alignment: Alignment.center,
-                  child: txt(u.name.isEmpty ? '' : u.name.substring(0, 1), 18, w: w7, font: F.display, color: Colors.white),
+                  child: txt(u.name.isEmpty ? '' : u.name.substring(0, 1), 18, w: w7, font: F.display, color: C.espresso),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -476,7 +593,7 @@ class ProfilePage extends StatelessWidget {
                   onTap: onSwitchCanteen,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(color: C.orange50, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.a(C.orange200, 0.8))),
+                    decoration: BoxDecoration(color: C.orange50, borderRadius: BorderRadius.circular(16)),
                     child: txt('Switch Canteen', 12, w: w7, color: C.brand),
                   ),
                 ),
@@ -516,7 +633,7 @@ class ProfilePage extends StatelessWidget {
                           onTap: () => _reorder(context, s, o),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.orange200)),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
                             child: Row(children: [const LIcon('RotateCcw', size: 12, color: C.brand), const SizedBox(width: 4), txt('Reorder', 12, w: w7, color: C.brand)]),
                           ),
                         ),
@@ -628,7 +745,7 @@ Future<bool> _confirmAction(BuildContext context,
                       onTap: () => Navigator.pop(c, false),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 13),
-                        decoration: BoxDecoration(color: C.cream, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.amber200)),
+                        decoration: BoxDecoration(color: C.cream, borderRadius: BorderRadius.circular(16)),
                         alignment: Alignment.center,
                         child: txt(cancel, 14, w: w7, color: C.slate700),
                       ),

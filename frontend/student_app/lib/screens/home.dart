@@ -2,7 +2,6 @@
 // status row, hero, Skip-the-Queue pass, search, then the station deck (overview cards, or the tilted rail + menu panel).
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -10,6 +9,8 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../state/models.dart';
 import '../ui/icons.dart';
+import '../ui/motion.dart';
+import '../ui/states.dart';
 import '../ui/theme.dart';
 
 /// Soft warm shadow for the white cards (the mockup's `shadow-soft`).
@@ -42,11 +43,26 @@ String _stallEmoji(String name) {
   return (null, [accent, Color.lerp(accent, Colors.black, 0.35)!], Colors.white);
 }
 
-/// The stall's picture with no background: its photo, or the emoji when it has none.
+/// A stall's full photo (assets/stall_photos), used edge to edge on its card. Null when there is none.
+String? _stallPhoto(Stall st) {
+  final n = st.name.toLowerCase();
+  if (n.contains('burger')) return 'assets/stall_photos/burger.jpg';
+  if (n.contains('chai') || n.contains('snack') || n.contains('tea')) return 'assets/stall_photos/chai.jpg';
+  if (n.contains('juice') || n.contains('shake')) return 'assets/stall_photos/juice.jpg';
+  if (n.contains('parotta') || n.contains('paratha')) return 'assets/stall_photos/parotta.jpg';
+  if (n.contains('grill') || n.contains('sandwich')) return 'assets/food/sandwich.jpg';
+  if (n.contains('south') || n.contains('meals') || n.contains('dosa')) return 'assets/food/thali.jpg';
+  return null;
+}
+
+/// The stall's picture as a rounded photo tile, or its emoji when it has no photo.
 Widget _stallArt(Stall st, double size) {
-  final (asset, _, _) = _stallLook(st);
-  return asset != null
-      ? Image.asset(asset, width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium)
+  final photo = _stallPhoto(st);
+  return photo != null
+      ? ClipRRect(
+          borderRadius: BorderRadius.circular(size * 0.26),
+          child: Image.asset(photo, width: size, height: size, fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+        )
       : SizedBox(width: size, height: size, child: Center(child: Text(_stallEmoji(st.name), style: TextStyle(fontSize: size * 0.6))));
 }
 
@@ -68,6 +84,7 @@ class StudentHome extends StatefulWidget {
 
 class _StudentHomeState extends State<StudentHome> {
   int? _openStall; // null = deck overview; otherwise the stall shown in the rail view
+  int _service = 0; // top cards: 0 Canteen, 1 Mom's Kitchen (coming soon), 2 FitFuel (coming soon)
   final _search = TextEditingController();
   final _deckKey = GlobalKey();
   DateTime _now = DateTime.now();
@@ -117,25 +134,42 @@ class _StudentHomeState extends State<StudentHome> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 416),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _serviceTabs(),
+            const SizedBox(height: 16),
+            if (_service != 0)
+              _comingSoon()
+            else ...[
             _statusRow(current, canteenOpen),
             const SizedBox(height: 14),
-            // Hero and pass step aside while searching, so results come straight up under the search box.
+            // Offline / closed notices slide in above the content instead of leaving the student guessing.
             AnimatedSize(
               duration: const Duration(milliseconds: 280),
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
-              child: searching
-                  ? const SizedBox(width: double.infinity)
-                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      _HeroCard(canteen: current, stalls: stalls, onOrderNow: () {
-                        if (_openStall == null) {
-                          final firstOpen = stalls.where((st) => st.status == 'open').firstOrNull;
-                          if (firstOpen != null) return _openStation(firstOpen.id);
-                        }
-                        _scrollToDeck();
-                      }),
-                      const SizedBox(height: 14),
-                    ]),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (s.menuOffline)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SoftBanner(
+                      icon: 'AlertCircle',
+                      tone: C.slate600,
+                      title: "You're offline",
+                      line: s.menuFromServer ? 'Showing the last menu we saved. Prices and stock may have changed.' : 'Connect to the internet to see the live menu.',
+                      actionLabel: s.menuRefreshing ? 'Trying…' : 'Retry',
+                      onAction: s.menuRefreshing ? null : () => s.refreshMenu(),
+                    ),
+                  ),
+                if (!canteenOpen && !s.menuOffline)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: SoftBanner(
+                      icon: 'Clock',
+                      tone: C.amber600,
+                      title: 'The canteen is closed right now',
+                      line: 'Have a look at the menu. Ordering opens when the kitchens do.',
+                    ),
+                  ),
+              ]),
             ),
             _searchBox(),
             const SizedBox(height: 18),
@@ -153,13 +187,124 @@ class _StudentHomeState extends State<StudentHome> {
                   child: ScaleTransition(scale: Tween(begin: 0.97, end: 1.0).animate(anim), alignment: Alignment.topCenter, child: child),
                 ),
                 layoutBuilder: (cur, prev) => Stack(alignment: Alignment.topCenter, children: [...prev, if (cur != null) cur]),
-                child: openStall == null
+                child: !s.menuFromServer && s.menuRefreshing
+                    // First load with nothing saved yet: shimmering placeholders instead of a spinner.
+                    ? const KeyedSubtree(
+                        key: ValueKey('skeleton'),
+                        child: SkeletonScope(
+                          child: Column(children: [SkeletonStallCard(), SizedBox(height: 14), SkeletonStallCard(), SizedBox(height: 14), SkeletonStallCard()]),
+                        ),
+                      )
+                    : openStall == null
                     ? KeyedSubtree(key: const ValueKey('deck'), child: _deckOverview(stalls, menu, canteenOpen))
                     : KeyedSubtree(key: const ValueKey('rail'), child: _railView(context, s, stalls, openStall, menu, canteenOpen)),
               ),
             ],
+            ],
           ]),
         ),
+      ),
+    );
+  }
+
+  // ---------------- top cards: Canteen, Mom's Kitchen, FitFuel ----------------
+
+  static const _services = [
+    ('Canteen', 'assets/services/canteen.png', false),
+    ("Mom's Kitchen", 'assets/services/moms_kitchen.png', true),
+    ('FitFuel', 'assets/services/fitfuel.png', true),
+  ];
+
+  Widget _serviceTabs() {
+    return Row(children: [
+      for (var i = 0; i < _services.length; i++) ...[
+        if (i > 0) const SizedBox(width: 10),
+        Expanded(child: _serviceTab(i)),
+      ],
+    ]);
+  }
+
+  Widget _serviceTab(int i) {
+    final (name, asset, soon) = _services[i];
+    final active = _service == i;
+    return Tap(
+      onTap: () => setState(() {
+        _service = i;
+        if (i != 0) _search.clear();
+      }),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+        decoration: BoxDecoration(
+          color: active ? Colors.white : C.slate50,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: active ? C.softShadow(0.10) : null,
+        ),
+        child: Column(children: [
+          SizedBox(
+            height: 56,
+            child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+              Image.asset(asset, width: 56, height: 56, filterQuality: FilterQuality.medium),
+              if (soon)
+                Positioned(
+                  bottom: -2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: C.espresso, borderRadius: BorderRadius.circular(6)),
+                    child: txt('SOON', 7, w: w8, color: Colors.white, spacing: 0.8),
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 6),
+          txt(name, 12, w: active ? w7 : w5, color: active ? C.espresso : C.slate600, maxLines: 1),
+          const SizedBox(height: 5),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            width: active ? 22 : 0,
+            height: 3,
+            decoration: BoxDecoration(color: C.honey, borderRadius: BorderRadius.circular(2)),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  /// Mom's Kitchen and FitFuel are not open yet: a friendly coming-soon page with a way back to the canteen.
+  Widget _comingSoon() {
+    final (name, asset, _) = _services[_service];
+    final line = _service == 1
+        ? 'Home-style meals, cooked the way amma makes them. We\'re still cooking this one up.'
+        : 'Healthy, protein-packed meals for your fitness goals. We\'re still cooking this one up.';
+    return Padding(
+      padding: const EdgeInsets.only(top: 40),
+      child: EntranceMotion(
+        key: ValueKey(_service),
+        child: Column(children: [
+          Container(
+            width: 200,
+            height: 200,
+            decoration: const BoxDecoration(color: C.slate50, shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: Image.asset(asset, width: 150, height: 150, filterQuality: FilterQuality.medium),
+          ),
+          const SizedBox(height: 22),
+          pill('COMING SOON', bg: C.amber100, fg: C.caramel, size: 10, radius: 99, pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), spacing: 1),
+          const SizedBox(height: 12),
+          txt('$name is coming soon', 22, w: w7, color: C.espresso, font: F.display, align: TextAlign.center),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: txt(line, 13, color: C.slate600, align: TextAlign.center, height: 1.5),
+          ),
+          const SizedBox(height: 22),
+          GradientButton(
+            onTap: () => setState(() => _service = 0),
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+            child: txt('Back to Canteen', 14, w: w7, color: C.espresso),
+          ),
+        ]),
       ),
     );
   }
@@ -170,7 +315,7 @@ class _StudentHomeState extends State<StudentHome> {
     return Row(children: [
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: C.a(C.orange100, 0.7), borderRadius: BorderRadius.circular(99), border: Border.all(color: C.a(C.orange200, 0.6))),
+        decoration: BoxDecoration(color: C.a(C.orange100, 0.7), borderRadius: BorderRadius.circular(99)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           _PulseDot(color: canteenOpen ? C.emerald500 : C.slate400, pulse: canteenOpen),
           const SizedBox(width: 6),
@@ -190,7 +335,6 @@ class _StudentHomeState extends State<StudentHome> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(99),
-                border: Border.all(color: C.a(C.orange200, 0.9)),
                 boxShadow: [BoxShadow(color: C.a(Colors.black, 0.04), blurRadius: 4, offset: const Offset(0, 1))],
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -212,7 +356,7 @@ class _StudentHomeState extends State<StudentHome> {
   Widget _searchBox() {
     return Container(
       height: 48,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), boxShadow: _softShadow),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), boxShadow: C.softShadow(0.08)),
       child: TextField(
         controller: _search,
         style: ts(13, color: C.slate800, w: w5),
@@ -242,8 +386,8 @@ class _StudentHomeState extends State<StudentHome> {
                     ),
                   ),
                 ),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: C.a(C.amber200, 0.8))),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: C.brandLight, width: 1.6)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: C.honey, width: 1.6)),
         ),
       ),
     );
@@ -269,13 +413,13 @@ class _StudentHomeState extends State<StudentHome> {
   Widget _emptyState(String? query) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: C.a(C.amber100, 0.9)), boxShadow: _softShadow),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: _softShadow),
       child: Column(children: [
         Container(
           width: 64, height: 64,
-          decoration: BoxDecoration(color: C.cream, shape: BoxShape.circle, border: Border.all(color: C.amber100)),
+          decoration: BoxDecoration(color: C.cream, shape: BoxShape.circle),
           alignment: Alignment.center,
-          child: const Text('🔍', style: TextStyle(fontSize: 28)),
+          child: const LIcon('Search', size: 26, color: C.amber600),
         ),
         const SizedBox(height: 12),
         txt(query == null ? 'Nothing on the menu yet' : 'No dishes match "$query"', 14, w: w7, font: F.display, align: TextAlign.center),
@@ -315,7 +459,7 @@ class _StudentHomeState extends State<StudentHome> {
             onTap: () => setState(() => _openStall = null),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(color: C.orange50, borderRadius: BorderRadius.circular(99), border: Border.all(color: C.orange200)),
+              decoration: BoxDecoration(color: C.orange50, borderRadius: BorderRadius.circular(99)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 const LIcon('ArrowLeft', size: 12, color: C.brand, strokeWidth: 2.6),
                 const SizedBox(width: 4),
@@ -344,76 +488,80 @@ class _StudentHomeState extends State<StudentHome> {
     ]);
   }
 
-  /// Full-width colour card: stall details on the left, its food photo large on the right (no white background).
+  /// Full-width photo card: the stall's food photo fills the card, with its details over a dark brown fade.
   Widget _stationCard(Stall stall, List<Product> items, bool canteenOpen) {
     final (label, dotColor, _, _, _) = _stallState(canteenOpen, stall.status);
     final open = label == 'OPEN';
     final inStock = items.where((p) => p.stock > 0).length;
     final fromPrice = items.isEmpty ? null : items.map((p) => p.price).reduce(math.min);
-    final (asset, colors, glow) = _stallLook(stall);
-    final white70 = C.a(Colors.white, 0.75);
+    final photo = _stallPhoto(stall);
+    final (_, colors, _) = _stallLook(stall);
+    final white80 = C.a(Colors.white, 0.85);
     return Tap(
       onTap: () => _openStation(stall.id),
       child: Container(
         height: 150,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-          boxShadow: [BoxShadow(color: C.a(colors.last, 0.35), blurRadius: 22, offset: const Offset(0, 10), spreadRadius: -8)],
+          borderRadius: BorderRadius.circular(26),
+          color: C.espresso,
+          boxShadow: C.softShadow(0.14),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Stack(children: [
-          // soft light behind the food
-          Positioned(
-            right: -40,
-            top: -30,
-            child: Container(width: 210, height: 210, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [C.a(glow, 0.38), C.a(glow, 0)]))),
-          ),
-          Positioned(
-            right: -14,
-            bottom: -18,
-            child: AnimatedOpacity(
-              opacity: open ? 1 : 0.55,
-              duration: const Duration(milliseconds: 250),
-              child: asset != null
-                  ? Image.asset(asset, width: 172, height: 172, fit: BoxFit.contain, filterQuality: FilterQuality.medium)
-                  : SizedBox(width: 150, height: 150, child: Center(child: Text(_stallEmoji(stall.name), style: const TextStyle(fontSize: 76)))),
+        child: Stack(fit: StackFit.expand, children: [
+          if (photo != null)
+            ColorFiltered(
+              colorFilter: open ? const ColorFilter.mode(Colors.transparent, BlendMode.dst) : const ColorFilter.matrix([0.33, 0.59, 0.11, 0, 0, 0.33, 0.59, 0.11, 0, 0, 0.33, 0.59, 0.11, 0, 0, 0, 0, 0, 1, 0]),
+              child: Image.asset(photo, fit: BoxFit.cover, alignment: Alignment.centerRight, filterQuality: FilterQuality.medium),
+            )
+          else
+            DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors))),
+          // Brown fade so the white text stays readable over any photo.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [C.a(C.espresso, 0.92), C.a(C.espresso, 0.55), C.a(C.espresso, 0.0)],
+                stops: const [0.0, 0.5, 0.85],
+              ),
             ),
           ),
+          if (photo == null)
+            Positioned(right: 18, top: 0, bottom: 0, child: Center(child: Text(_stallEmoji(stall.name), style: const TextStyle(fontSize: 72)))),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 150, 14),
+            padding: const EdgeInsets.fromLTRB(18, 16, 120, 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: C.a(Colors.white, 0.16), borderRadius: BorderRadius.circular(99), border: Border.all(color: C.a(Colors.white, 0.25))),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(color: open ? C.honey : C.a(Colors.white, 0.9), borderRadius: BorderRadius.circular(99)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   dot(dotColor, 6),
                   const SizedBox(width: 5),
-                  txt(label, 9, w: w8, color: Colors.white, spacing: 0.6),
+                  txt(label, 9, w: w8, color: C.espresso, spacing: 0.6),
                 ]),
               ),
               const SizedBox(height: 8),
-              txt(stall.name, 19, w: w7, color: Colors.white, font: F.display, maxLines: 1, spacing: -0.3),
-              const SizedBox(height: 4),
+              txt(stall.name, 20, w: w7, color: Colors.white, font: F.display, maxLines: 1, spacing: -0.3),
+              const SizedBox(height: 3),
               Row(children: [
-                LIcon('Clock', size: 11, color: white70, strokeWidth: 2.4),
+                LIcon('Clock', size: 11, color: white80, strokeWidth: 2.4),
                 const SizedBox(width: 4),
-                Flexible(child: txt('~${stall.avgPrepMins} min · ${open ? '$inStock ready' : '${items.length} items'}', 11, w: w5, color: white70, maxLines: 1)),
+                Flexible(child: txt('~${stall.avgPrepMins} min · ${open ? '$inStock ready' : '${items.length} items'}', 11, w: w5, color: white80, maxLines: 1)),
               ]),
               const Spacer(),
               Row(children: [
                 Container(
-                  padding: const EdgeInsets.fromLTRB(11, 6, 9, 6),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                  padding: const EdgeInsets.fromLTRB(12, 7, 10, 7),
+                  decoration: BoxDecoration(color: C.honey, borderRadius: BorderRadius.circular(99)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    txt('View menu', 11, w: w8, color: colors.last),
-                    const SizedBox(width: 3),
-                    LIcon('ArrowRight', size: 12, color: colors.last, strokeWidth: 2.8),
+                    txt('View menu', 11, w: w7, color: C.espresso),
+                    const SizedBox(width: 4),
+                    const LIcon('ArrowRight', size: 12, color: C.espresso, strokeWidth: 2.6),
                   ]),
                 ),
                 if (fromPrice != null) ...[
-                  const SizedBox(width: 8),
-                  Flexible(child: txt('from ₹${fmtNum(fromPrice)}', 11, w: w6, color: white70, maxLines: 1)),
+                  const SizedBox(width: 10),
+                  Flexible(child: txt('from ₹${fmtNum(fromPrice)}', 11, w: w6, color: Colors.white, maxLines: 1)),
                 ],
               ]),
             ]),
@@ -448,7 +596,7 @@ class _StudentHomeState extends State<StudentHome> {
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _RailCard(
-                art: _stallArt(st, 46),
+                art: _stallArt(st, 54),
                 name: st.name,
                 state: _stallState(canteenOpen, st.status),
                 active: st.id == open.id,
@@ -460,7 +608,7 @@ class _StudentHomeState extends State<StudentHome> {
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(color: C.a(C.orange100, 0.7), borderRadius: BorderRadius.circular(14), border: Border.all(color: C.orange200)),
+              decoration: BoxDecoration(color: C.a(C.orange100, 0.7), borderRadius: BorderRadius.circular(14)),
               child: Column(children: [
                 const LIcon('ArrowLeft', size: 15, color: C.brand, strokeWidth: 2.6),
                 const SizedBox(height: 2),
@@ -479,7 +627,7 @@ class _StudentHomeState extends State<StudentHome> {
     final ordering = label == 'OPEN';
     final inCartHere = s.cart.where((l) => s.productById(l.productId)?.stallId == stall.id).fold<int>(0, (n, l) => n + l.quantity);
     return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: C.a(C.orange100, 0.9)), boxShadow: _softShadow),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: _softShadow),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
@@ -556,7 +704,7 @@ class _StudentHomeState extends State<StudentHome> {
               const SizedBox(width: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99), border: Border.all(color: C.orange200)),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
                 child: txt('$inCartHere in cart', 10, w: w7, color: C.brand),
               ),
             ],
@@ -579,22 +727,8 @@ class _StudentHomeState extends State<StudentHome> {
       child: Row(children: [
         Opacity(
           opacity: soldOut ? 0.5 : 1,
-          child: Container(
-            width: 42, height: 42,
-            decoration: BoxDecoration(color: const Color(0xFFFAFAF9), borderRadius: BorderRadius.circular(12), border: Border.all(color: C.a(C.slate100, 0.9))),
-            alignment: Alignment.center,
-            clipBehavior: Clip.antiAlias,
-            // The food photo when one is set on the server (catalog item:photo); the emoji otherwise or if it fails.
-            child: p.imageUrl == null
-                ? Text(foodEmoji(p.name), style: const TextStyle(fontSize: 21))
-                : Image.network(
-                    p.imageUrl!,
-                    width: 42,
-                    height: 42,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Text(foodEmoji(p.name), style: const TextStyle(fontSize: 21)),
-                  ),
-          ),
+          // The server photo when one is set (catalog item:photo), else the bundled food photo, else the emoji.
+          child: foodImage(p.name, url: p.imageUrl, size: 48, radius: 14),
         ),
         const SizedBox(width: 9),
         Expanded(
@@ -630,7 +764,7 @@ class _StudentHomeState extends State<StudentHome> {
               ? Container(
                   key: const ValueKey('stepper'),
                   padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(color: C.orange50, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.orange200)),
+                  decoration: BoxDecoration(color: C.orange50, borderRadius: BorderRadius.circular(10)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     _miniBtn('Minus', Colors.white, C.brand, () => s.updateCartQuantity(p.id, -1)),
                     SizedBox(width: 20, child: Center(child: RollingNumber(line.quantity, style: ts(12, w: w8, font: F.mono, color: C.slate900)))),
@@ -645,24 +779,33 @@ class _StudentHomeState extends State<StudentHome> {
                 )
               : soldOut
                   ? SizedBox(key: const ValueKey('soldout'), width: 30, child: Center(child: txt('—', 12, w: w7, color: C.slate300)))
-                  : Tap(
+                  : Builder(
                       key: const ValueKey('add'),
+                      builder: (btn) => Tap(
                       scale: 0.88,
                       onTap: () {
                         final reason = s.addToCart(p);
-                        if (reason != null) showAlert(context, reason);
+                        if (reason != null) {
+                          showAlert(context, reason);
+                        } else {
+                          flyToCart(btn, _flyArt(p));
+                        }
                       },
                       child: Container(
                         width: 30, height: 30,
-                        decoration: BoxDecoration(color: C.orange50, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.orange200)),
+                        decoration: BoxDecoration(color: C.orange50, borderRadius: BorderRadius.circular(10)),
                         alignment: Alignment.center,
                         child: const LIcon('Plus', size: 15, color: C.brand, strokeWidth: 3),
                       ),
+                    ),
                     ),
         ),
       ]),
     );
   }
+
+  /// The small picture that flies to the cart: the food photo when there is one, else its emoji.
+  Widget _flyArt(Product p) => foodImage(p.name, url: p.imageUrl, size: 34, radius: 10);
 
   Widget _miniBtn(String icon, Color bg, Color fg, VoidCallback onTap) => Tap(
         scale: 0.85,
@@ -685,7 +828,7 @@ class _StudentHomeState extends State<StudentHome> {
     final (label, dotColor, fg, bg, border) = _stallState(canteenOpen, stall.status);
     final ordering = label == 'OPEN';
     return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: C.a(C.amber100, 0.9)), boxShadow: _softShadow),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: _softShadow),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
@@ -758,10 +901,11 @@ class _RailCard extends StatelessWidget {
               ..scaleByDouble(scale, scale, 1, 1),
             child: Container(
               padding: const EdgeInsets.fromLTRB(6, 10, 6, 9),
-              // Transparent card: no fill or shadow; only the selected one shows a thin orange ring.
+              // The selected card lifts onto a white tile with a soft shadow; the others stay flat.
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: C.a(C.orange500, t), width: 1.5),
+                color: C.a(Colors.white, t),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: C.softShadow(0.10 * t),
               ),
               child: child,
             ),
@@ -801,205 +945,6 @@ class _RailCard extends StatelessWidget {
 
 // ---------------- hero banner ----------------
 
-/// Premium dark banner: soft orange light on deep slate, a faint dot grid, and a frosted-glass gauge with the
-/// canteen's live average prep time. Tapping anywhere opens the food stations.
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.canteen, required this.stalls, required this.onOrderNow});
-  final Canteen canteen;
-  final List<Stall> stalls;
-  final VoidCallback onOrderNow;
-
-  @override
-  Widget build(BuildContext context) {
-    final canteenOpen = canteen.status == 'open';
-    final open = stalls.where((st) => st.status == 'open').toList();
-    final avgPrep = open.isEmpty ? 0 : (open.fold<int>(0, (sum, st) => sum + st.avgPrepMins) / open.length).round();
-    final headline = ts(22, w: w7, color: Colors.white, font: F.display, height: 1.18, spacing: -0.5);
-
-    return Tap(
-      scale: 0.985,
-      onTap: onOrderNow,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF111827), C.slate900, Color(0xFF1C1917)]),
-          border: Border.all(color: C.a(Colors.white, 0.06)),
-          boxShadow: [BoxShadow(color: C.a(C.slate900, 0.3), blurRadius: 28, offset: const Offset(0, 14), spreadRadius: -10)],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(children: [
-          // soft light
-          Positioned(
-            right: -70,
-            top: -90,
-            child: Container(width: 260, height: 260, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [C.a(C.brandLight, 0.42), C.a(C.brand, 0.10), C.a(C.brand, 0)], stops: const [0, 0.5, 1]))),
-          ),
-          Positioned(
-            left: -80,
-            bottom: -110,
-            child: Container(width: 240, height: 240, decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [C.a(C.amber500, 0.16), C.a(C.amber500, 0)]))),
-          ),
-          const Positioned.fill(child: CustomPaint(painter: _HeroTexturePainter())),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 16, 18),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    _PulseDot(color: canteenOpen ? C.emerald500 : C.slate400, pulse: canteenOpen, size: 6),
-                    const SizedBox(width: 7),
-                    txt(canteenOpen ? 'LIVE · PRE-ORDER' : 'CLOSED NOW', 10, w: w7, color: C.slate400, spacing: 1.6),
-                  ]),
-                  const SizedBox(height: 12),
-                  Text('Your canteen,', style: headline),
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: 'now just a ', style: headline),
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.baseline,
-                      baseline: TextBaseline.alphabetic,
-                      child: ShaderMask(
-                        shaderCallback: (r) => const LinearGradient(colors: [C.brandLight, C.amber500]).createShader(r),
-                        child: Text('tap away.', style: headline),
-                      ),
-                    ),
-                  ])),
-                  const SizedBox(height: 8),
-                  txt('Order ahead, skip the line and pick up the moment it’s ready.', 12, color: C.slate400, height: 1.45),
-                  const SizedBox(height: 14),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    if (canteenOpen)
-                      _glassPill(const LIcon('Store', size: 12, color: C.slate300, strokeWidth: 2.2), '${open.length}/${stalls.length} stalls open')
-                    else
-                      _glassPill(const LIcon('Clock', size: 12, color: C.slate300, strokeWidth: 2.2), 'Opens ${clock12(canteen.openingTime)}'),
-                    _glassPill(null, 'Explore', trailing: const LIcon('ArrowRight', size: 12, color: C.brandLight, strokeWidth: 2.6), highlight: true),
-                  ]),
-                ]),
-              ),
-              const SizedBox(width: 12),
-              _PrepGauge(minutes: canteenOpen && open.isNotEmpty ? avgPrep : null, share: stalls.isEmpty ? 0 : open.length / stalls.length),
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _glassPill(Widget? lead, String label, {Widget? trailing, bool highlight = false}) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: C.a(highlight ? C.brand : Colors.white, highlight ? 0.14 : 0.06),
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: C.a(highlight ? C.brandLight : Colors.white, highlight ? 0.35 : 0.10)),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (lead != null) ...[lead, const SizedBox(width: 6)],
-          txt(label, 11, w: w6, color: highlight ? C.brandLight : C.slate200),
-          if (trailing != null) ...[const SizedBox(width: 4), trailing],
-        ]),
-      );
-}
-
-/// Frosted-glass tile with a ring: the ring fills with the share of open stalls, the centre shows avg prep minutes.
-class _PrepGauge extends StatelessWidget {
-  const _PrepGauge({required this.minutes, required this.share});
-  final int? minutes; // null when nothing is cooking
-  final double share;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          width: 98,
-          padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
-          decoration: BoxDecoration(
-            color: C.a(Colors.white, 0.06),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: C.a(Colors.white, 0.12)),
-          ),
-          child: Column(children: [
-            SizedBox(
-              width: 70, height: 70,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: share.clamp(0.0, 1.0)),
-                duration: const Duration(milliseconds: 900),
-                curve: Curves.easeOutCubic,
-                builder: (_, v, __) => CustomPaint(
-                  painter: _RingPainter(v),
-                  child: Center(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      txt(minutes == null ? '—' : '~$minutes', 20, w: w7, color: Colors.white, font: F.display, height: 1),
-                      txt('min', 9, w: w6, color: C.slate400, spacing: 0.5),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            txt('AVG PREP', 9, w: w7, color: C.slate400, spacing: 1.4),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  const _RingPainter(this.value);
-  final double value;
-
-  @override
-  void paint(Canvas c, Size s) {
-    final rect = (Offset.zero & s).deflate(4);
-    c.drawArc(rect, 0, math.pi * 2, false, Paint()..style = PaintingStyle.stroke..strokeWidth = 5..color = C.a(Colors.white, 0.08));
-    if (value <= 0) return;
-    c.drawArc(
-      rect,
-      -math.pi / 2,
-      math.pi * 2 * value,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 5
-        ..strokeCap = StrokeCap.round
-        ..shader = const SweepGradient(colors: [C.amber500, C.brandLight, C.brand, C.amber500], transform: GradientRotation(-math.pi / 2)).createShader(rect),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) => old.value != value;
-}
-
-/// Faint dot grid that fades out to the left, plus two thin arcs in the top-right corner.
-class _HeroTexturePainter extends CustomPainter {
-  const _HeroTexturePainter();
-
-  @override
-  void paint(Canvas c, Size s) {
-    final dot = Paint();
-    const step = 14.0;
-    for (var x = step / 2; x < s.width; x += step) {
-      final fade = (x / s.width).clamp(0.0, 1.0);
-      dot.color = C.a(Colors.white, 0.055 * fade);
-      for (var y = step / 2; y < s.height; y += step) {
-        c.drawCircle(Offset(x, y), 0.9, dot);
-      }
-    }
-    final arc = Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = C.a(Colors.white, 0.07);
-    final center = Offset(s.width + 10, -10);
-    c.drawCircle(center, 110, arc);
-    c.drawCircle(center, 150, arc..color = C.a(Colors.white, 0.045));
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-// ---------------- small animations ----------------
-
-/// Fades and slides its child up into place after [delay], once, when it first appears.
 class _FadeSlideIn extends StatefulWidget {
   const _FadeSlideIn({required this.child, this.delay = Duration.zero});
   final Widget child;
@@ -1135,7 +1080,20 @@ class FloatingCartBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final count = s.cartItemCount;
-    if (count == 0) return const SizedBox.shrink();
+    // Slides up and fades in when the first item is added, and back out when the cart empties.
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      switchInCurve: Curves.easeOutBack,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, anim) => FadeTransition(
+        opacity: anim,
+        child: SlideTransition(position: Tween(begin: const Offset(0, 0.6), end: Offset.zero).animate(anim), child: child),
+      ),
+      child: count == 0 ? const SizedBox.shrink(key: ValueKey('empty')) : KeyedSubtree(key: const ValueKey('bar'), child: _bar(context, s, count)),
+    );
+  }
+
+  Widget _bar(BuildContext context, AppState s, int count) {
     final total = s.cart.fold<double>(0, (sum, l) => sum + (s.productById(l.productId)?.price ?? 0) * l.quantity);
     final current = s.canteenById(s.selectedCanteenId) ?? s.canteens.first;
     return Center(
@@ -1147,9 +1105,8 @@ class FloatingCartBar extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              gradient: C.brandGradient,
+              color: C.espresso,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: C.a(Colors.white, 0.18)),
               boxShadow: [BoxShadow(color: C.a(C.brand, 0.35), blurRadius: 24, offset: const Offset(0, 12), spreadRadius: -6)],
             ),
             child: Row(children: [
