@@ -69,6 +69,21 @@ docker compose -f docker-compose.prod.yml exec api node dist/db/set-vendor-email
   `payment.captured` and `payment.failed`, set a secret, put it in `RAZORPAY_WEBHOOK_SECRET`, then restart the API.
 - **Uptime alert:** add a free monitor (e.g. UptimeRobot) for `https://<API_DOMAIN>/api/v1/health`.
 
+## Staging server (testing with Razorpay test keys)
+A separate copy of the backend on the same VPS: own database and Redis, always on Razorpay **test** keys, at
+`https://staging-<API_DOMAIN>` (e.g. `staging-api.189-72-176-193.sslip.io`). Production is not touched.
+- First time: `bash staging.sh setup` (asks for the Razorpay test keys from Dashboard → Test mode → API Keys, makes
+  `.env.staging`, starts staging, loads the demo canteens and menu, opens the staging canteens all day).
+- After `git -C /opt/brunchy pull`: `bash staging.sh deploy` (and the usual production deploy for production).
+- `bash staging.sh status | logs | reset` (reset deletes all staging data).
+- Test apps: `flutter build apk --dart-define=API_URL=https://staging-<API_DOMAIN>/api/v1`. Pay with card
+  `4111 1111 1111 1111` (any future date, any CVV) or Netbanking → Success. UPI apps don't open in test mode.
+- Vendors on staging: link a Google email to a demo stall with
+  `docker compose -f docker-compose.staging.yml --env-file .env.staging exec api-staging node dist/db/set-vendor-email.js <stallId> <email>`.
+- Razorpay test webhook (optional): `https://staging-<API_DOMAIN>/api/v1/payments/webhook`.
+
+Switching production between test and live keys (emergencies only): `bash razorpay-mode.sh` — see docs/razorpay-modes.md.
+
 ## Admin dashboard
 Caddy serves the dashboard at `https://<ADMIN_DOMAIN>` from `deploy/admin`, and passes `/api` and `/socket.io` on
 that address to the API (one address, so the sign-in cookie is first-party).

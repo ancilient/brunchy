@@ -36,6 +36,9 @@ docs/client-reference/*
 deploy/admin/*
 !deploy/admin/.gitkeep
 
+# ---- Photos uploaded to the staging server (deploy/staging-uploads) ----
+deploy/staging-uploads/
+
 # ---- Food photos uploaded on the server (deploy/uploads) ----
 deploy/uploads/*
 !deploy/uploads/.gitkeep
