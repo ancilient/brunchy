@@ -4,9 +4,10 @@ import { IST_TODAY, exec, isDuplicateKey, one, rows, withTxRetry } from '../db/p
 import { AppError } from '../errors.js';
 import { logger } from '../logger.js';
 import { gateway, type PaymentEvent } from '../payments/gateway.js';
-import { publishBills, publishOrder } from '../realtime.js';
+import { publishBatch, publishBills, publishOrder } from '../realtime.js';
 import { toPaise, toRupees } from '../util.js';
 import { SYSTEM, audit } from './audit.js';
+import { assignToBatch } from './batches.js';
 import { bustMenuCache } from './menu.js';
 
 export async function insertRefund(
@@ -66,7 +67,13 @@ async function issueBills(conn: PoolConnection, orderId: number) {
     }
     if (!issued) throw new Error(`could not find a free pickup code for stall ${bill.stall_id}`);
   }
-  return bills.map((b) => b.stall_order_id);
+  // Each bill joins its stall's open batch for the vendor's review (same transaction, same stall lock order).
+  const closedBatches: number[] = [];
+  for (const bill of bills) {
+    const { batchId, closed } = await assignToBatch(conn, bill.stall_id, bill.stall_order_id);
+    if (closed) closedBatches.push(batchId);
+  }
+  return { billIds: bills.map((b) => b.stall_order_id), closedBatches };
 }
 
 /** Late payment for an expired order: take the stock again if it is still there. */
@@ -96,7 +103,7 @@ type Outcome =
   | { kind: 'ignored'; reason: string }
   | { kind: 'replay' }
   | { kind: 'failed' }
-  | { kind: 'paid'; orderId: number; canteenId: number; billIds: number[] }
+  | { kind: 'paid'; orderId: number; canteenId: number; billIds: number[]; closedBatches: number[] }
   | { kind: 'refund'; orderId: number; reason: string };
 
 async function applyEvent(ev: PaymentEvent): Promise<Outcome> {
@@ -155,9 +162,9 @@ async function applyEvent(ev: PaymentEvent): Promise<Outcome> {
     ]);
     if (marked.affectedRows !== 1) throw new Error(`order ${orderId} could not be marked paid`);
     await exec(conn, "UPDATE stock_holds SET status = 'confirmed' WHERE order_id = ? AND status = 'held'", [orderId]);
-    const billIds = await issueBills(conn, orderId);
+    const { billIds, closedBatches } = await issueBills(conn, orderId);
     await audit(conn, SYSTEM, 'payment_success', 'orders', orderId, { status: order.status }, { status: 'paid', paymentId, billIds });
-    return { kind: 'paid', orderId, canteenId: order.canteen_id as number, billIds };
+    return { kind: 'paid', orderId, canteenId: order.canteen_id as number, billIds, closedBatches };
   });
 }
 
@@ -165,6 +172,7 @@ async function publishOutcome(outcome: Outcome) {
   if (outcome.kind === 'paid') {
     await bustMenuCache([outcome.canteenId]);
     await publishBills(outcome.billIds, 'bill.new');
+    for (const id of outcome.closedBatches) await publishBatch(id, 'batch.ready');
     await publishOrder(outcome.orderId);
   } else if (outcome.kind === 'refund') {
     await publishOrder(outcome.orderId);

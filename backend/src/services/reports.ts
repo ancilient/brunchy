@@ -2,8 +2,12 @@ import { pool, rows } from '../db/pool.js';
 import type { AuthUser } from '../middleware/auth.js';
 import { forbidden } from '../errors.js';
 
-/** Bills that count as sales on the dashboard: paid and taken on by the stall (not new, cancelled or refunded). */
-const COUNTED = "('accepted','preparing','ready','collected')";
+/**
+ * Bills that count as sales: collected only (the client's rule: an order is done when the food is in the student's
+ * hand). Accepted, preparing and ready bills are shown separately as inProgress.
+ */
+const COUNTED = "('collected')";
+const IN_PROGRESS = "('accepted','preparing','ready')";
 const IST = "'+05:30'";
 const istTime = (col: string) => `CONVERT_TZ(${col}, '+00:00', ${IST})`;
 
@@ -148,6 +152,13 @@ export async function getVendorDashboard(user: AuthUser, period: DashboardPeriod
     range,
   );
 
+  const [inKitchen] = await rows<{ orders: number; value: number | null }>(
+    pool,
+    `SELECT COUNT(*) AS orders, SUM(total) AS value FROM stall_orders
+      WHERE stall_id = ? AND bill_date BETWEEN ? AND ? AND status IN ${IN_PROGRESS}`,
+    range,
+  );
+
   const rev = change(current.revenue, previous.revenue);
   const ord = change(current.orders, previous.orders);
   const aov = change(current.aov, previous.aov);
@@ -177,5 +188,7 @@ export async function getVendorDashboard(user: AuthUser, period: DashboardPeriod
       accepted: Number(split?.accepted ?? 0),
     },
     avgPrepMinutes: prep?.minutes == null ? 0 : Math.round(Number(prep.minutes) * 10) / 10,
+    /** Accepted, preparing and ready bills: in the kitchen or waiting for pickup, not sales yet. */
+    inProgress: { orders: Number(inKitchen?.orders ?? 0), value: Number(inKitchen?.value ?? 0) },
   };
 }
