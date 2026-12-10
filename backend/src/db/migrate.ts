@@ -12,6 +12,7 @@ import { config, isProduction } from '../config.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const databaseDir = path.resolve(here, '../../../database');
+const notificationsMigrationDir = path.resolve(here, '../../../notifications/migration');
 
 async function connect() {
   const conn = await mysql.createConnection({
@@ -32,6 +33,17 @@ async function sqlFiles(dir: string) {
   return Promise.all(names.map(async (name) => ({ name, sql: await readFile(path.join(databaseDir, dir, name), 'utf8') })));
 }
 
+async function notificationMigrationFiles() {
+  try {
+    const names = (await readdir(notificationsMigrationDir)).filter((f) => f.endsWith('.sql')).sort();
+    return Promise.all(
+      names.map(async (name) => ({ name: `notifications/${name}`, sql: await readFile(path.join(notificationsMigrationDir, name), 'utf8') })),
+    );
+  } catch {
+    return [];
+  }
+}
+
 export async function migrate(log = console.log) {
   const conn = await connect();
   try {
@@ -40,7 +52,10 @@ export async function migrate(log = console.log) {
     );
     const [done] = await conn.query<mysql.RowDataPacket[]>('SELECT name FROM schema_migrations');
     const applied = new Set(done.map((r) => r.name as string));
-    for (const file of await sqlFiles('migrations')) {
+    const migrationFiles = [...(await sqlFiles('migrations')), ...(await notificationMigrationFiles())].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    for (const file of migrationFiles) {
       if (applied.has(file.name)) continue;
       // MySQL commits DDL immediately, so a failed file must be fixed by hand; keep each file small.
       await conn.query(file.sql);

@@ -16,6 +16,7 @@
     "db:migrate": "tsx src/db/migrate.ts migrate",
     "db:seed": "tsx src/db/migrate.ts seed",
     "db:reset": "tsx src/db/migrate.ts reset",
+    "postinstall": "ln -sf \"$PWD/node_modules\" \"$PWD/../notifications/backend/node_modules\" 2>/dev/null || true",
     "test": "vitest run",
     "test:watch": "vitest",
     "vendor:email": "tsx src/db/set-vendor-email.ts"

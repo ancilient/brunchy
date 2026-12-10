@@ -4,6 +4,8 @@
 !.env.example
 backend/env.text
 env.text
+backend/firebase-service-account.json
+**/brunchy-c3add-firebase-adminsdk*.json
 
 # ---- Build outputs and installers ----
 build/
@@ -42,3 +44,4 @@ deploy/staging-uploads/
 # ---- Food photos uploaded on the server (deploy/uploads) ----
 deploy/uploads/*
 !deploy/uploads/.gitkeep
+notifications/backend/node_modules

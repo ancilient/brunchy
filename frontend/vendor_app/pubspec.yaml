@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  brunchy_push:
+    path: ../../notifications/apps/flutter_push
   flutter_bloc: ^9.0.0
   equatable: ^3.0.0
   go_router: ^18.1.4

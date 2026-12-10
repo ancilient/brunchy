@@ -130,4 +130,5 @@ UserProfile userFromApi(Map<String, dynamic> j) => UserProfile(
       phone: (j['phone'] as String?) ?? (j['email'] as String?) ?? '', // Google accounts have an email, not a phone
       registerNo: (j['registerNo'] as String?) ?? '',
       isLoggedIn: true,
+      promoNotificationsEnabled: (j['promoNotificationsEnabled'] as bool?) ?? true,
     );

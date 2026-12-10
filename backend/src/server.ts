@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { config } from './config.js';
 import { pool } from './db/pool.js';
 import { startJobs, stopJobs } from './jobs/holdExpiry.js';
+import { startNotificationJobs, stopNotificationJobs } from '../../notifications/backend/jobs.js';
 import { logger } from './logger.js';
 import { attachRealtime, closeRealtime } from './realtime.js';
 import { redis } from './redis.js';
@@ -10,6 +11,7 @@ import { redis } from './redis.js';
 const server = createServer(createApp());
 attachRealtime(server);
 startJobs();
+startNotificationJobs();
 
 // 0.0.0.0 so a phone on the same Wi-Fi (or via `adb reverse`) can reach it.
 server.listen(config.PORT, '0.0.0.0', () => {
@@ -26,6 +28,7 @@ async function shutdown(signal: string) {
   server.close();
   closeRealtime();
   await stopJobs();
+  await stopNotificationJobs();
   await pool.end();
   redis.disconnect();
   process.exit(0);

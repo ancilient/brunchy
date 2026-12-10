@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { IST_TODAY, exec, isDuplicateKey, one, pool, rows, withTx } from '../db/pool.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { scheduleHoldExpiry } from '../jobs/holdExpiry.js';
+import { schedulePaymentPending } from '../../../notifications/backend/jobs.js';
 import { gateway } from '../payments/gateway.js';
 import { canteenTakesOrders, effectiveStallStatus, toPaise, toRupees } from '../util.js';
 import { audit } from './audit.js';
@@ -252,6 +253,8 @@ export async function checkout(userId: number, input: { canteenId: number; items
   await bustMenuCache([input.canteenId]);
   const created = await one<{ payment_expires_at: Date }>(pool, 'SELECT payment_expires_at FROM orders WHERE order_id = ?', [orderId]);
   await scheduleHoldExpiry(orderId, created!.payment_expires_at);
+  const orderHdr = await one<{ user_id: number }>(pool, 'SELECT user_id FROM orders WHERE order_id = ?', [orderId]);
+  if (orderHdr) await schedulePaymentPending(orderId, orderHdr.user_id, created!.payment_expires_at);
   const shortages = await shortagesOf(orderId);
   if (!shortages.length) await ensurePaymentOrder(orderId);
   return describeCheckout(orderId);

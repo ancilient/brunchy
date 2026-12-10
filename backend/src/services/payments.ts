@@ -1,9 +1,12 @@
 import { randomInt } from 'node:crypto';
 import type { PoolConnection } from 'mysql2/promise';
-import { IST_TODAY, exec, isDuplicateKey, one, rows, withTxRetry } from '../db/pool.js';
+import { IST_TODAY, exec, isDuplicateKey, one, pool, rows, withTxRetry } from '../db/pool.js';
 import { AppError } from '../errors.js';
 import { logger } from '../logger.js';
-import { gateway, type PaymentEvent } from '../payments/gateway.js';
+import { gateway, type PaymentEvent, type RefundEvent } from '../payments/gateway.js';
+import { onOrderPaid, onRefundCompleted } from '../../../notifications/backend/notify.js';
+import { cancelRefundDoneJob } from '../../../notifications/backend/jobs.js';
+import { loadBills } from './orders.js';
 import { publishBatch, publishBills, publishOrder } from '../realtime.js';
 import { toPaise, toRupees } from '../util.js';
 import { SYSTEM, audit } from './audit.js';
@@ -174,9 +177,47 @@ async function publishOutcome(outcome: Outcome) {
     await publishBills(outcome.billIds, 'bill.new');
     for (const id of outcome.closedBatches) await publishBatch(id, 'batch.ready');
     await publishOrder(outcome.orderId);
+    const bills = await loadBills(pool, 'so.order_id = ?', [outcome.orderId]);
+    if (bills.length) await onOrderPaid(outcome.orderId, Number(bills[0]!.userId), bills);
   } else if (outcome.kind === 'refund') {
     await publishOrder(outcome.orderId);
+    const order = await one<{ user_id: number; total: number }>(pool, 'SELECT user_id, total FROM orders WHERE order_id = ?', [outcome.orderId]);
+    if (order) await onRefundCompleted(Number(order.user_id), Number(order.total), outcome.orderId);
   }
+}
+
+async function applyRefundEvent(ev: RefundEvent) {
+  const payment = await one<{ payment_id: number; order_id: number; amount: number }>(
+    pool,
+    'SELECT payment_id, order_id, amount FROM payments WHERE gateway_payment_ref = ?',
+    [ev.gatewayPaymentRef],
+  );
+  if (!payment) return { received: true, result: 'ignored' as const };
+
+  const refund = await one<{ refund_id: number; stall_order_id: number | null; amount: number }>(
+    pool,
+    `SELECT refund_id, stall_order_id, amount FROM refunds
+      WHERE payment_id = ? AND status IN ('requested','approved','processing')
+      ORDER BY refund_id DESC LIMIT 1`,
+    [payment.payment_id],
+  );
+
+  if (refund) {
+    await exec(
+      pool,
+      `UPDATE refunds SET status = 'completed', gateway_refund_ref = ?, completed_at = UTC_TIMESTAMP() WHERE refund_id = ?`,
+      [ev.gatewayRefundRef, refund.refund_id],
+    );
+  }
+
+  const order = await one<{ user_id: number }>(pool, 'SELECT user_id FROM orders WHERE order_id = ?', [payment.order_id]);
+  if (!order) return { received: true, result: 'ignored' as const };
+
+  const amount = refund ? Number(refund.amount) : toRupees(ev.amountPaise);
+  const billId = refund?.stall_order_id ?? undefined;
+  if (billId) await cancelRefundDoneJob(payment.order_id, billId);
+  await onRefundCompleted(Number(order.user_id), amount, payment.order_id, billId ?? undefined);
+  return { received: true, result: 'refund_processed' as const };
 }
 
 /**
@@ -197,5 +238,6 @@ export async function handleWebhook(rawBody: Buffer, headers: Record<string, str
   if (!gateway.verifyWebhook(rawBody, headers)) throw new AppError(401, 'INVALID_SIGNATURE', 'Webhook signature is not valid');
   const ev = gateway.parseWebhook(rawBody);
   if (!ev) return { received: true, result: 'ignored' };
+  if (ev.type === 'refund.processed') return applyRefundEvent(ev);
   return applyVerifiedPayment(ev);
 }

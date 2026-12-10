@@ -13,6 +13,7 @@ import '../api/api_client.dart';
 import '../api/google_auth.dart';
 import '../api/mappers.dart';
 import '../api/realtime.dart';
+import '../notifications/push_service.dart';
 import '../payments/razorpay_checkout.dart';
 import 'menu_data.dart';
 import 'models.dart';
@@ -25,16 +26,23 @@ final _loggedOut = UserProfile(userId: 0, name: '', phone: '', registerNo: '', i
 
 class AppState extends ChangeNotifier {
   AppState._(this._prefs) : api = ApiClient(_prefs) {
+    push = PushService(api);
     _realtime = Realtime(api)
       ..onBill = _applyBill
       ..onOrder = _applyOrder
-      ..onReconnect = () => unawaited(refreshOrders());
+      ..onReconnect = () {
+        unawaited(refreshOrders());
+        unawaited(refreshInbox());
+      };
     api.onSessionExpired = _forgetSession;
   }
 
   final SharedPreferences _prefs;
   final ApiClient api;
+  late final PushService push;
   late final Realtime _realtime;
+  List<AppNotification> inboxNotifications = [];
+  int inboxUnread = 0;
 
   List<Canteen> canteens = [];
   List<Stall> stalls = [];
@@ -114,7 +122,11 @@ class AppState extends ChangeNotifier {
         pickupSlot = (j['pickup_slot'] as String?) ?? 'now';
       } catch (_) {}
     }
-    if (currentUser.isLoggedIn) _realtime.connect();
+    if (currentUser.isLoggedIn) {
+      _realtime.connect();
+      unawaited(refreshInbox());
+      unawaited(push.initAfterLogin());
+    }
   }
 
   void _save() {
@@ -252,8 +264,10 @@ class AppState extends ChangeNotifier {
     for (final o in orders) {
       final i = o.bills.indexWhere((b) => b.stallOrderId == bill.stallOrderId);
       if (i > -1) {
+        final prev = o.bills[i].status;
         o.bills[i] = bill;
         notifyListeners();
+        if (bill.status == 'ready' && prev != 'ready') unawaited(refreshInbox());
         return;
       }
     }
@@ -356,11 +370,43 @@ class AppState extends ChangeNotifier {
     _realtime.connect();
     _changed();
     unawaited(refresh());
+    unawaited(refreshInbox());
+    unawaited(push.initAfterLogin());
+  }
+
+  Future<void> refreshInbox() async {
+    if (!currentUser.isLoggedIn) return;
+    try {
+      final r = await api.get('/notifications/inbox');
+      inboxNotifications = (r['items'] as List).map((e) => AppNotification.fromJson(e as Map<String, dynamic>)).toList();
+      inboxUnread = (r['unread'] as num?)?.toInt() ?? 0;
+      _changed();
+    } catch (_) {}
+  }
+
+  Future<void> markInboxRead(String id) async {
+    await api.post('/notifications/inbox/read', {'id': int.tryParse(id)});
+    await refreshInbox();
+  }
+
+  Future<void> markAllInboxRead() async {
+    await api.post('/notifications/inbox/read', {});
+    await refreshInbox();
+  }
+
+  Future<void> setPromoNotifications(bool enabled) async {
+    await api.put('/notifications/preferences/promo', {'enabled': enabled});
+    currentUser = currentUser.copyWith(promoNotificationsEnabled: enabled);
+    _prefs.setString(_userKey, jsonEncode(currentUser.toJson()));
+    _changed();
   }
 
   void logoutStudent() {
     final rt = api.refreshToken;
-    if (rt != null) unawaited(api.post('/auth/logout', {'refreshToken': rt}).then((_) {}, onError: (_) {}));
+    unawaited(push.unregisterOnLogout());
+    if (rt != null) {
+      unawaited(api.post('/auth/logout', {'refreshToken': rt}).then((_) {}, onError: (_) {}));
+    }
     _forgetSession();
   }
 
@@ -661,6 +707,7 @@ class AppState extends ChangeNotifier {
     await refreshOrders();
     unawaited(refreshMenu());
     unawaited(_refreshFreeOrders()); // this order may have used up a free order
+    unawaited(push.requestPermissionAfterFirstOrder());
     return pending.orderId;
   }
 

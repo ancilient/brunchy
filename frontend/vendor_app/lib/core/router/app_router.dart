@@ -28,6 +28,8 @@ import '../../features/stall_control/stall_control_cubit.dart';
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
 
+late final GoRouter appRouter = buildRouter();
+
 GoRouter buildRouter() {
   return GoRouter(
     navigatorKey: _rootNavigatorKey,

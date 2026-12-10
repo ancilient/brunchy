@@ -12,6 +12,15 @@ export interface PaymentEvent {
   failureReason?: string;
 }
 
+export interface RefundEvent {
+  type: 'refund.processed';
+  gatewayRefundRef: string;
+  gatewayPaymentRef: string;
+  amountPaise: number;
+}
+
+export type GatewayWebhookEvent = PaymentEvent | RefundEvent;
+
 /**
  * Everything the backend needs from a payment gateway. Mock and Razorpay both implement this;
  * checkout / bills stay the same either way.
@@ -23,7 +32,7 @@ export interface PaymentGateway {
   /** Checks the webhook signature over the exact raw body. Never trust an unsigned body. */
   verifyWebhook(rawBody: Buffer, headers: Record<string, string | string[] | undefined>): boolean;
   /** Turns a verified webhook body into a PaymentEvent, or null for events we ignore. */
-  parseWebhook(rawBody: Buffer): PaymentEvent | null;
+  parseWebhook(rawBody: Buffer): GatewayWebhookEvent | null;
 }
 
 const gateways = { mock: mockGateway, razorpay: razorpayGateway } as const;

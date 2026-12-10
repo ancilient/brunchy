@@ -12,6 +12,7 @@ import '../../services/tts_service.dart';
 import '../../services/local_storage_service.dart';
 import '../../services/realtime_connection_state.dart';
 import '../../injection_container.dart';
+import '../../services/notification_service.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/utils/date_formatter.dart';
 import 'orders_state.dart';
@@ -369,6 +370,9 @@ class OrdersCubit extends Cubit<OrdersState> {
         _ttsService.announceNewOrders(_accumulatedBurstOrders);
         _accumulatedBurstOrders = 0;
       });
+      if (sl.isRegistered<NotificationService>()) {
+        unawaited(sl<NotificationService>().refreshInbox());
+      }
     } else {
       _updateOrderInState(updatedOrder, base);
     }

@@ -648,6 +648,25 @@ class ProfilePage extends StatelessWidget {
               ]),
             ),
             const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: card(),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                txt('Notifications', 14, w: w7, font: F.display),
+                const SizedBox(height: 8),
+                txt('Order updates are always on. You can turn off offers and lunch nudges.', 11, color: C.slate500),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(child: txt('Offers & nudges', 12, w: w6, color: C.slate700)),
+                  Switch.adaptive(
+                    value: u.promoNotificationsEnabled,
+                    activeColor: C.brand,
+                    onChanged: (v) => s.setPromoNotifications(v),
+                  ),
+                ]),
+              ]),
+            ),
+            const SizedBox(height: 20),
             // Help & legal
             Container(
               padding: const EdgeInsets.all(20),

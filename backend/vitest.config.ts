@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 // Integration tests run against the real MySQL + Redis from docker-compose, using a separate test database.
 export default defineConfig({
   test: {
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', '../notifications/tests/**/*.test.ts'],
     fileParallelism: false,
     testTimeout: 30_000,
     hookTimeout: 60_000,

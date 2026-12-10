@@ -101,10 +101,19 @@ class _SplashLogoState extends State<SplashLogo> with SingleTickerProviderStateM
 }
 
 class Header extends StatelessWidget {
-  const Header({super.key, required this.onReplaySplash, this.initials, this.onOpenProfile});
+  const Header({
+    super.key,
+    required this.onReplaySplash,
+    this.initials,
+    this.onOpenProfile,
+    this.onOpenNotifications,
+    this.notificationUnread = 0,
+  });
   final VoidCallback onReplaySplash;
   final String? initials; // shown as the profile avatar once signed in
   final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpenNotifications;
+  final int notificationUnread;
 
   @override
   Widget build(BuildContext context) {
@@ -131,7 +140,33 @@ class Header extends StatelessWidget {
                   txt('Pre-Book • Skip Queue • Enjoy Food', 10, w: w5, color: C.slate500),
                 ]),
               ),
-              // (The demo clock-speed buttons and the replay-splash button were removed: they did nothing for students.)
+              if (onOpenNotifications != null) ...[
+                Tap(
+                  onTap: onOpenNotifications,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: C.amber200)),
+                        child: const Center(child: LIcon('Bell', size: 18, color: C.slate700)),
+                      ),
+                      if (notificationUnread > 0)
+                        Positioned(
+                          right: -2,
+                          top: -2,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                            decoration: BoxDecoration(color: C.brand, borderRadius: BorderRadius.circular(10)),
+                            child: txt(notificationUnread > 9 ? '9+' : '$notificationUnread', 9, w: w7, color: Colors.white),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
               if (initials != null)
                 Tap(
                   scale: 0.94,

@@ -222,6 +222,8 @@ export async function applyBillStatus(
 /** Accept → Preparing → Ready, or Reject (with a reason; the student is refunded for that bill). */
 export async function setBillStatus(user: AuthUser, billId: number, input: { status: VendorStatus; reason?: string; prepMinutes?: number }) {
   const stallId = vendorStall(user);
+  const before = await one<{ status: string }>(pool, 'SELECT status FROM stall_orders WHERE stall_order_id = ?', [billId]);
+  const previousStatus = before?.status;
   await withTx(async (conn) => {
     const bill = await lockBill(conn, billId);
     if (bill.stall_id !== stallId) throw forbidden('WRONG_STALL', 'This bill belongs to another stall');
@@ -237,7 +239,7 @@ export async function setBillStatus(user: AuthUser, billId: number, input: { sta
     }
     await applyBillStatus(conn, user, bill, input);
   });
-  await publishBills([billId], 'bill.updated');
+  await publishBills([billId], 'bill.updated', { previousStatusByBillId: previousStatus ? { [billId]: previousStatus } : undefined });
   const [bill] = await loadBills(pool, 'so.stall_order_id = ?', [billId]);
   const { userId: _u, ...rest } = bill;
   return { bill: rest };
@@ -287,11 +289,13 @@ export async function handover(user: AuthUser, billId: number, code: string, off
         [locked ? 0 : attempts, billId],
       );
       await audit(conn, actorOf(user), 'handover_wrong_code', 'stall_orders', billId, undefined, { attempts });
+      const wrongAttempts = locked ? MAX_CODE_ATTEMPTS : attempts;
       // Committed first, then reported, so the attempt counts even though the request "fails".
       return {
         error: locked
           ? new AppError(423, 'CODE_LOCKED', 'Too many wrong codes. Try again in a few minutes.')
           : badRequest('CODE_WRONG', 'That code does not match this bill', { attemptsLeft: MAX_CODE_ATTEMPTS - attempts }),
+        wrongAttempts,
       };
     }
     await exec(
@@ -307,8 +311,17 @@ export async function handover(user: AuthUser, billId: number, code: string, off
     }
     return { error: null };
   });
-  if (result.error) throw result.error;
-  await publishBills([billId], 'bill.updated');
+  if (result.error) {
+    if ('wrongAttempts' in result && result.wrongAttempts === 3) {
+      const [bill] = await loadBills(pool, 'so.stall_order_id = ?', [billId]);
+      if (bill) {
+        const { onWrongPickupCode } = await import('../../../notifications/backend/notify.js');
+        await onWrongPickupCode(bill, 3);
+      }
+    }
+    throw result.error;
+  }
+  await publishBills([billId], 'bill.updated', { previousStatusByBillId: { [billId]: 'ready' } });
   const [bill] = await loadBills(pool, 'so.stall_order_id = ?', [billId]);
   const { userId: _u, ...rest } = bill;
   return { bill: rest };
@@ -376,10 +389,12 @@ export async function manualCollect(user: AuthUser, billId: number, input: { cod
 /** Two-tap stock changes: set today's quantity, or switch the item on/off. */
 export async function updateProduct(user: AuthUser, productId: number, input: { stockQuantity?: number; isActive?: boolean }) {
   const stallId = vendorStall(user);
+  let prevStock: number | undefined;
   const canteenId = await withTx(async (conn) => {
     const p = await one(conn, 'SELECT p.*, s.canteen_id FROM products p JOIN stalls s ON s.stall_id = p.stall_id WHERE p.product_id = ? FOR UPDATE', [productId]);
     if (!p) throw notFound('PRODUCT_NOT_FOUND', 'Item not found');
     if (p.stall_id !== stallId) throw forbidden('WRONG_STALL', 'This item belongs to another stall');
+    prevStock = Number(p.stock_quantity);
     await exec(conn, 'UPDATE products SET stock_quantity = COALESCE(?, stock_quantity), is_active = COALESCE(?, is_active) WHERE product_id = ?', [
       input.stockQuantity ?? null,
       input.isActive ?? null,
@@ -390,6 +405,10 @@ export async function updateProduct(user: AuthUser, productId: number, input: { 
   });
   await bustMenuCache([canteenId]);
   const p = await one(pool, 'SELECT * FROM products WHERE product_id = ?', [productId]);
+  if (input.stockQuantity !== undefined) {
+    const { onStockChange } = await import('../../../notifications/backend/notify.js');
+    await onStockChange(user.id, stallId, p!.product_name as string, Number(p!.stock_quantity), prevStock);
+  }
   return { product: { id: String(p!.product_id), name: p!.product_name, stockQuantity: p!.stock_quantity, isActive: Boolean(p!.is_active), price: p!.price } };
 }
 
@@ -460,8 +479,21 @@ export async function setStallStatus(
     return { canteenId: s!.canteen_id as number, refundedBillIds: refunded, preparingBillIds: preparing };
   });
   await bustMenuCache([canteenId]);
-  if (refundedBillIds.length) await publishBills(refundedBillIds, 'bill.updated');
-  const s = await one(pool, 'SELECT * FROM stalls WHERE stall_id = ?', [stallId]);
+  if (refundedBillIds.length) await publishBills(refundedBillIds, 'bill.updated', { previousStatusByBillId: Object.fromEntries(refundedBillIds.map((id) => [id, 'new'])) });
+  const s = await one(
+    pool,
+    `SELECT s.*, c.closing_time FROM stalls s JOIN canteens c ON c.canteen_id = s.canteen_id WHERE s.stall_id = ?`,
+    [stallId],
+  );
+  if (input.action === 'close' || input.action === 'emergency') {
+    const { onStallClosedForStudents } = await import('../../../notifications/backend/notify.js');
+    const closeTime = String(s!.closing_time).slice(0, 5);
+    await onStallClosedForStudents(stallId, s!.stall_name as string, closeTime);
+  }
+  if (input.action === 'pause') {
+    const { scheduleStallPausedCheck } = await import('../../../notifications/backend/jobs.js');
+    await scheduleStallPausedCheck(stallId, canteenId, s!.stall_name as string);
+  }
   return {
     stall: { id: String(stallId), name: s!.stall_name, status: effectiveStallStatus(s as never), pausedUntil: iso(s!.paused_until) },
     refundedBillIds: refundedBillIds.map(String),
@@ -473,8 +505,10 @@ export async function setStallStatus(
 
 /** The student cancels one bill before the kitchen starts it. That bill is refunded; its food goes back on sale. */
 export async function cancelBillByStudent(user: AuthUser, billId: number) {
+  let previousStatus = '';
   const canteenId = await withTx(async (conn) => {
     const bill = await lockBill(conn, billId);
+    previousStatus = bill.status as string;
     if (bill.user_id !== user.id) throw notFound('BILL_NOT_FOUND', 'Bill not found');
     if (!['new', 'accepted'].includes(bill.status)) {
       throw conflict('CANNOT_CANCEL', 'This bill can only be cancelled before the kitchen starts preparing it', { status: bill.status });
@@ -495,7 +529,7 @@ export async function cancelBillByStudent(user: AuthUser, billId: number) {
     return bill.canteen_id as number;
   });
   await bustMenuCache([canteenId]);
-  await publishBills([billId], 'bill.updated');
+  await publishBills([billId], 'bill.updated', { previousStatusByBillId: previousStatus ? { [billId]: previousStatus } : undefined });
   const [bill] = await loadBills(pool, 'so.stall_order_id = ?', [billId]);
   const { userId: _u, ...rest } = bill;
   return { bill: rest };

@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "805766889915",
+    "project_id": "brunchy-c3add",
+    "storage_bucket": "brunchy-c3add.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:805766889915:android:f23a160c8292c25e19849e",
+        "android_client_info": {
+          "package_name": "com.ancilient.brunchy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAvu7CjXhsZeUMMIYkWFhNTie06U7Cnc9o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:805766889915:android:f3d937ea003aee2319849e",
+        "android_client_info": {
+          "package_name": "com.brunchy.brunchy_vendor"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAvu7CjXhsZeUMMIYkWFhNTie06U7Cnc9o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

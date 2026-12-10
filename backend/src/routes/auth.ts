@@ -105,9 +105,15 @@ authRouter.post('/auth/refresh', async (req, res) => {
 });
 
 authRouter.post('/auth/logout', async (req, res) => {
-  const body = z.object({ refreshToken: z.string().min(10).optional() }).parse(req.body ?? {});
+  const body = z
+    .object({ refreshToken: z.string().min(10).optional(), fcmToken: z.string().min(20).optional() })
+    .parse(req.body ?? {});
   const token = body.refreshToken ?? readCookie(req, ADMIN_COOKIE);
   if (token) await auth.logout(token);
+  if (body.fcmToken) {
+    const { removeDeviceToken } = await import('../../../notifications/backend/notify.js');
+    await removeDeviceToken(body.fcmToken);
+  }
   res.clearCookie(ADMIN_COOKIE, { ...cookieOptions(), maxAge: undefined });
   res.status(204).end();
 });

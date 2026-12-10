@@ -1,4 +1,6 @@
 // lib/features/home/home_screen.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -20,6 +22,8 @@ import '../../core/widgets/app_version_text.dart';
 import '../../core/widgets/brand_logo.dart';
 import '../../core/widgets/sliding_tabs.dart';
 import '../../core/widgets/app_dialog.dart';
+import '../../services/notification_service.dart';
+import '../notifications/notification_inbox_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   final StatefulNavigationShell shell;
@@ -47,6 +51,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final staffId = storage.getVendor()?.id;
     if (staffId != null) {
       sl<StallControlCubit>().load(stallId: stallId, staffId: staffId);
+    }
+    if (sl.isRegistered<NotificationService>()) {
+      unawaited(sl<NotificationService>().refreshInbox());
     }
   }
 
@@ -111,6 +118,22 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ]),
         actions: [
+          if (!sl.isRegistered<NotificationService>()) const SizedBox.shrink()
+          else ListenableBuilder(
+            listenable: sl<NotificationService>(),
+            builder: (_, __) {
+              final ns = sl<NotificationService>();
+              return IconButton(
+                tooltip: 'Notifications',
+                onPressed: () => showVendorNotificationInbox(context, ns),
+                icon: Badge(
+                  isLabelVisible: ns.unread > 0,
+                  label: Text(ns.unread > 9 ? '9+' : '${ns.unread}'),
+                  child: const Icon(Icons.notifications_outlined, size: 22, color: AppColors.ink),
+                ),
+              );
+            },
+          ),
           // Live connection status as a clear pill.
           BlocBuilder<OrdersCubit, OrdersState>(
             builder: (_, state) {
