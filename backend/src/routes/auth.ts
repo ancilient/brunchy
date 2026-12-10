@@ -111,7 +111,7 @@ authRouter.post('/auth/logout', async (req, res) => {
   const token = body.refreshToken ?? readCookie(req, ADMIN_COOKIE);
   if (token) await auth.logout(token);
   if (body.fcmToken) {
-    const { removeDeviceToken } = await import('../../../notifications/backend/notify.js');
+    const { removeDeviceToken } = await import('../notifications/notify.js');
     await removeDeviceToken(body.fcmToken);
   }
   res.clearCookie(ADMIN_COOKIE, { ...cookieOptions(), maxAge: undefined });

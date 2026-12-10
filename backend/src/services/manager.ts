@@ -3,7 +3,7 @@ import { badRequest, forbidden, notFound } from '../errors.js';
 import type { AuthUser } from '../middleware/auth.js';
 import { bustMenuCache } from './menu.js';
 import { audit } from './audit.js';
-import { onPayoutSent, onProductReviewed } from '../../../notifications/backend/notify.js';
+import { onPayoutSent, onProductReviewed } from '../notifications/notify.js';
 
 function assertManager(user: AuthUser) {
   if (user.role !== 'manager' && user.role !== 'admin') throw forbidden('FORBIDDEN', 'Managers only');

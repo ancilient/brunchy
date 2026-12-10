@@ -3,7 +3,7 @@ import { createApp } from './app.js';
 import { config } from './config.js';
 import { pool } from './db/pool.js';
 import { startJobs, stopJobs } from './jobs/holdExpiry.js';
-import { startNotificationJobs, stopNotificationJobs } from '../../notifications/backend/jobs.js';
+import { startNotificationJobs, stopNotificationJobs } from './notifications/jobs.js';
 import { logger } from './logger.js';
 import { attachRealtime, closeRealtime } from './realtime.js';
 import { redis } from './redis.js';

@@ -315,7 +315,7 @@ export async function handover(user: AuthUser, billId: number, code: string, off
     if ('wrongAttempts' in result && result.wrongAttempts === 3) {
       const [bill] = await loadBills(pool, 'so.stall_order_id = ?', [billId]);
       if (bill) {
-        const { onWrongPickupCode } = await import('../../../notifications/backend/notify.js');
+        const { onWrongPickupCode } = await import('../notifications/notify.js');
         await onWrongPickupCode(bill, 3);
       }
     }
@@ -406,7 +406,7 @@ export async function updateProduct(user: AuthUser, productId: number, input: { 
   await bustMenuCache([canteenId]);
   const p = await one(pool, 'SELECT * FROM products WHERE product_id = ?', [productId]);
   if (input.stockQuantity !== undefined) {
-    const { onStockChange } = await import('../../../notifications/backend/notify.js');
+    const { onStockChange } = await import('../notifications/notify.js');
     await onStockChange(user.id, stallId, p!.product_name as string, Number(p!.stock_quantity), prevStock);
   }
   return { product: { id: String(p!.product_id), name: p!.product_name, stockQuantity: p!.stock_quantity, isActive: Boolean(p!.is_active), price: p!.price } };
@@ -486,12 +486,12 @@ export async function setStallStatus(
     [stallId],
   );
   if (input.action === 'close' || input.action === 'emergency') {
-    const { onStallClosedForStudents } = await import('../../../notifications/backend/notify.js');
+    const { onStallClosedForStudents } = await import('../notifications/notify.js');
     const closeTime = String(s!.closing_time).slice(0, 5);
     await onStallClosedForStudents(stallId, s!.stall_name as string, closeTime);
   }
   if (input.action === 'pause') {
-    const { scheduleStallPausedCheck } = await import('../../../notifications/backend/jobs.js');
+    const { scheduleStallPausedCheck } = await import('../notifications/jobs.js');
     await scheduleStallPausedCheck(stallId, canteenId, s!.stall_name as string);
   }
   return {

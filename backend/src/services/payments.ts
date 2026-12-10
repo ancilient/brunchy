@@ -4,8 +4,8 @@ import { IST_TODAY, exec, isDuplicateKey, one, pool, rows, withTxRetry } from '.
 import { AppError } from '../errors.js';
 import { logger } from '../logger.js';
 import { gateway, type PaymentEvent, type RefundEvent } from '../payments/gateway.js';
-import { onOrderPaid, onRefundCompleted } from '../../../notifications/backend/notify.js';
-import { cancelRefundDoneJob } from '../../../notifications/backend/jobs.js';
+import { onOrderPaid, onRefundCompleted } from '../notifications/notify.js';
+import { cancelRefundDoneJob } from '../notifications/jobs.js';
 import { loadBills } from './orders.js';
 import { publishBatch, publishBills, publishOrder } from '../realtime.js';
 import { toPaise, toRupees } from '../util.js';

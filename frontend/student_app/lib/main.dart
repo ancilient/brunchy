@@ -101,17 +101,7 @@ class _StudentAppShellState extends State<StudentAppShell> {
     _lifecycle = AppLifecycleListener(onResume: () {
       if (mounted) AppScope.read(context).refreshOrders();
     });
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
-
-  @override
-  void initState() {
-    super.initState();
+    // A tapped push notification opens the matching tab (also when the tap launched the app).
     NotificationTapBridge.handle = _onPushTap;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final pending = PushService.takePendingTap();
@@ -121,6 +111,7 @@ class _StudentAppShellState extends State<StudentAppShell> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     if (NotificationTapBridge.handle == _onPushTap) NotificationTapBridge.handle = null;
     super.dispose();
   }

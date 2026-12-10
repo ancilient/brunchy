@@ -1,10 +1,10 @@
 import { Queue, Worker } from 'bullmq';
-import { config } from '../../backend/src/config.js';
-import { logger } from '../../backend/src/logger.js';
-import { pool } from '../../backend/src/db/pool.js';
-import { createQueueConnection } from '../../backend/src/redis.js';
-import { one as dbOne } from '../../backend/src/db/pool.js';
-import { loadBills, loadOrder } from '../../backend/src/services/orders.js';
+import { config } from '../config.js';
+import { logger } from '../logger.js';
+import { pool } from '../db/pool.js';
+import { createQueueConnection } from '../redis.js';
+import { one as dbOne } from '../db/pool.js';
+import { loadBills, loadOrder } from '../services/orders.js';
 import { formatInr } from './format.js';
 import { billNotifyVars, notifyManagers, notifyStallVendors, notifyUser } from './notify.js';
 import { runCronJob } from './cronHandlers.js';
