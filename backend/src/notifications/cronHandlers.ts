@@ -1,4 +1,4 @@
-import { IST_TODAY, one, pool, rows } from '../../backend/src/db/pool.js';
+import { IST_TODAY, one, pool, rows } from '../db/pool.js';
 import { formatInr } from './format.js';
 import { notifyManagers, notifyStallVendors, notifyUser } from './notify.js';
 

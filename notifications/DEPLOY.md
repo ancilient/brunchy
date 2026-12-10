@@ -11,7 +11,7 @@ JOBS_ENABLED=true
 REDIS_URL=redis://...
 ```
 
-Run `npm run db:migrate` so `notifications/migration/012_notifications.sql` is applied.
+Run `npm run db:migrate` so `database/migrations/013_notifications.sql` is applied.
 
 ## Firebase project (one project, two apps)
 

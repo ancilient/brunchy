@@ -1,6 +1,6 @@
-import { config } from '../../backend/src/config.js';
-import { exec, one, pool, rows } from '../../backend/src/db/pool.js';
-import { logger } from '../../backend/src/logger.js';
+import { config } from '../config.js';
+import { exec, one, pool, rows } from '../db/pool.js';
+import { logger } from '../logger.js';
 import { copyByKey } from './copy.js';
 import { eventEnabled } from './phases.js';
 import { isUserPresent, markUserPresent } from './presence.js';
@@ -13,7 +13,7 @@ import {
   itemsSummary,
   missingPlaceholders,
 } from './format.js';
-import type { BillView } from '../../backend/src/services/orders.js';
+import type { BillView } from '../services/orders.js';
 import { sendFcm } from './fcm.js';
 
 export { markUserPresent };

@@ -3,7 +3,7 @@ import { config } from '../config.js';
 import { IST_TODAY, exec, isDuplicateKey, one, pool, rows, withTx } from '../db/pool.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { scheduleHoldExpiry } from '../jobs/holdExpiry.js';
-import { schedulePaymentPending } from '../../../notifications/backend/jobs.js';
+import { schedulePaymentPending } from '../notifications/jobs.js';
 import { gateway } from '../payments/gateway.js';
 import { canteenTakesOrders, effectiveStallStatus, toPaise, toRupees } from '../util.js';
 import { audit } from './audit.js';

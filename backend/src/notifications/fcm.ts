@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { GoogleAuth } from 'google-auth-library';
-import { config } from '../../backend/src/config.js';
-import { logger } from '../../backend/src/logger.js';
+import { config } from '../config.js';
+import { logger } from '../logger.js';
 import type { NotificationChannel } from './copy.js';
 
 export interface PushPayload {

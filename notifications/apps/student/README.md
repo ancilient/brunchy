@@ -6,4 +6,4 @@ Flutter UI for the bell + inbox lives in:
 
 (`inbox_sheet.dart`, `push_service.dart`)
 
-It calls the API defined in `notifications/backend/routes.ts`. Vendor Flutter integration will live here when added.
+It calls the API defined in `backend/src/notifications/routes.ts`. Vendor Flutter integration will live here when added.

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
+import '../ui/icons.dart';
 import '../ui/theme.dart';
 
 class SplashLogo extends StatefulWidget {

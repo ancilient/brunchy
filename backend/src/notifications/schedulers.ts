@@ -1,6 +1,6 @@
 import type { Queue } from 'bullmq';
-import { config } from '../../backend/src/config.js';
-import { logger } from '../../backend/src/logger.js';
+import { config } from '../config.js';
+import { logger } from '../logger.js';
 
 const IST = 'Asia/Kolkata';
 

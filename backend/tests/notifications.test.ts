@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { copyByKey } from '../backend/copy.js';
-import { interpolate, missingPlaceholders } from '../backend/format.js';
-import { eventEnabled } from '../backend/phases.js';
+import { copyByKey } from '../src/notifications/copy.js';
+import { interpolate, missingPlaceholders } from '../src/notifications/format.js';
+import { eventEnabled } from '../src/notifications/phases.js';
 
 describe('notification copy', () => {
   it('includes every phase-1 event from the spec', () => {

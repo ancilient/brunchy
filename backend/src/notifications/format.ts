@@ -1,4 +1,4 @@
-import type { BillView } from '../../backend/src/services/orders.js';
+import type { BillView } from '../services/orders.js';
 
 const istFormatter = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata',

@@ -11,7 +11,7 @@ import { canteensRouter } from './routes/canteens.js';
 import { checkoutRouter } from './routes/checkout.js';
 import { ordersRouter } from './routes/orders.js';
 import { paymentsRouter } from './routes/payments.js';
-import { notificationsRouter } from '../../notifications/backend/routes.js';
+import { notificationsRouter } from './notifications/routes.js';
 import { vendorRouter } from './routes/vendor.js';
 import { managerRouter } from './routes/manager.js';
 

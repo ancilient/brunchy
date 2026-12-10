@@ -4,7 +4,7 @@ import { pool } from './db/pool.js';
 import { logger } from './logger.js';
 import { verifyAccessToken } from './middleware/auth.js';
 import { loadBills, loadOrder } from './services/orders.js';
-import { markUserPresent, onBillNew, onBillUpdated } from '../../notifications/backend/notify.js';
+import { markUserPresent, onBillNew, onBillUpdated } from './notifications/notify.js';
 
 /**
  * Live updates (build guide: push instead of polling).

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { currentUser, requireAuth } from '../../backend/src/middleware/auth.js';
+import { currentUser, requireAuth } from '../middleware/auth.js';
 import {
   listInbox,
   markInboxRead,

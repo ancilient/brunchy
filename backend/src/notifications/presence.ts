@@ -1,4 +1,4 @@
-import { redis } from '../../backend/src/redis.js';
+import { redis } from '../redis.js';
 
 const TTL_SEC = 120;
 

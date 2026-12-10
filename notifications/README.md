@@ -1,31 +1,34 @@
 # Brunchy notifications module
 
-Self-contained folder for push + inbox (spec: *Brunchy Notifications: Copy and Build Spec*, Dec 6, 2026).
+Push + inbox (spec: *Brunchy Notifications: Copy and Build Spec*, Dec 6, 2026). The server code is part of the
+backend (`backend/src/notifications/`) so the normal build and Docker image include it; this folder keeps the docs,
+the shared Flutter package and the helper scripts.
 
 ## Layout
 
 ```
+backend/src/notifications/          # Server: copy, rules, FCM, API routes, BullMQ jobs
+backend/tests/notifications.test.ts # Unit tests (copy + rules)
+database/migrations/013_notifications.sql
 notifications/
-  README.md
-  migration/           # SQL (also applied by backend db:migrate)
-  backend/             # Server: copy, rules, FCM, API routes, BullMQ jobs
-  tests/               # Unit tests (copy + rules)
-  apps/
-    student/           # Notes + future vendor/student shared Flutter package
+  README.md, DEPLOY.md
+  apps/flutter_push/                # Shared Flutter push package (student + vendor)
+  apps/student/                     # Notes
+  scripts/                          # Run the apps on Android with push
 ```
 
 ## Backend wiring
 
-The main API still boots from `backend/`, but notification code lives here:
+Entry points the rest of the backend calls:
 
 | Consumer | Imports |
 |----------|---------|
-| `backend/src/realtime.ts` | `notifications/backend/notify.js` |
-| `backend/src/app.ts` | `notifications/backend/routes.js` |
-| `backend/src/server.ts` | `notifications/backend/jobs.js` |
-| Bills / checkout / auth | `notifications/backend/notify.js` / `jobs.js` |
+| `backend/src/realtime.ts` | `./notifications/notify.js` |
+| `backend/src/app.ts` | `./notifications/routes.js` |
+| `backend/src/server.ts` | `./notifications/jobs.js` |
+| Bills / checkout / auth | `./notifications/notify.js` / `jobs.js` |
 
-Run migrations from `backend/` as usual (`npm run db:migrate`) — `012_notifications.sql` is loaded from `notifications/migration/`.
+Run migrations from `backend/` as usual (`npm run db:migrate`): `database/migrations/013_notifications.sql`.
 
 ## Env (`backend/.env`)
 
@@ -50,12 +53,6 @@ Shared package: `notifications/apps/flutter_push/` (used by student + vendor).
 
 Bell + inbox UI: `frontend/student_app/lib/notifications/`
 
-## Typecheck
-
-`notifications/backend` resolves npm packages via a symlink (created automatically on `npm install` in `backend/`):
-
-`notifications/backend/node_modules` → `backend/node_modules`
-
 ## Tests
 
 From `backend/`:
@@ -64,7 +61,7 @@ From `backend/`:
 npm test
 ```
 
-Includes `notifications/tests/unit.test.ts`. Vitest and `tsc` include `../notifications/backend` via `backend/tsconfig.json`.
+Includes `tests/notifications.test.ts`.
 
 ## Pickup code rule
 

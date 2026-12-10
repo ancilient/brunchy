@@ -1,4 +1,4 @@
-/** Public entry points for the Brunchy API process (import from `notifications/backend/`). */
+/** Public entry points for the Brunchy API process (src/notifications). */
 export {
   markUserPresent,
   notifyUser,
