@@ -87,6 +87,23 @@ class _StudentAppShellState extends State<StudentAppShell> {
   StallBill? _readyBill; // the bill whose "Your food is ready" pop-up is showing
   final _payKey = GlobalKey<PaySheetState>();
   final _loginKey = GlobalKey<LoginScreenState>();
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Back in the foreground: reload the orders at once instead of waiting for the live connection to reconnect,
+    // so an order the stall accepted or marked Ready meanwhile shows its new status straight away.
+    _lifecycle = AppLifecycleListener(onResume: () {
+      if (mounted) AppScope.read(context).refreshOrders();
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {

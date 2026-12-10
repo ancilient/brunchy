@@ -779,9 +779,8 @@ class _StudentHomeState extends State<StudentHome> {
                   key: const ValueKey('stepper'),
                   padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(color: C.orange50, borderRadius: BorderRadius.circular(10)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    _miniBtn('Minus', Colors.white, C.brand, () => s.updateCartQuantity(p.id, -1)),
-                    SizedBox(width: 20, child: Center(child: RollingNumber(line.quantity, style: ts(12, w: w8, font: F.mono, color: C.slate900)))),
+                  // Stacked (+ / qty / −) so it stays as narrow as the + button: the dish name and stock tag keep their room.
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
                     _miniBtn('Plus', C.brand, Colors.white, () {
                       if (line!.quantity >= p.stock) {
                         showAlert(context, 'Only ${p.stock} available in stock.');
@@ -789,6 +788,8 @@ class _StudentHomeState extends State<StudentHome> {
                         s.updateCartQuantity(p.id, 1);
                       }
                     }),
+                    SizedBox(height: 18, width: 24, child: Center(child: RollingNumber(line.quantity, style: ts(12, w: w8, font: F.mono, color: C.slate900)))),
+                    _miniBtn('Minus', Colors.white, C.brand, () => s.updateCartQuantity(p.id, -1)),
                   ]),
                 )
               : soldOut

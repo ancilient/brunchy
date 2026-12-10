@@ -29,6 +29,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// Index of the Dashboard branch in the bottom dock (Orders, Handover, Menu, Inventory, Dashboard).
+  static const _dashboardTab = 4;
+
   @override
   void initState() {
     super.initState();
@@ -150,7 +153,14 @@ class _HomeScreenState extends State<HomeScreen> {
           final newCount = state is OrdersLoaded ? state.newOrderCount : 0;
           return AnimatedDock(
             currentIndex: widget.shell.currentIndex,
-            onTap: (index) => widget.shell.goBranch(index, initialLocation: index == widget.shell.currentIndex),
+            onTap: (index) {
+              // Dashboard (last tab): refresh its figures every time it is opened, so a handover counts at once.
+              if (index == _dashboardTab) {
+                final stallId = sl<LocalStorageService>().getStallId(DateFormatter.todayKey());
+                if (stallId != null) sl<DashboardCubit>().refresh(stallId: stallId);
+              }
+              widget.shell.goBranch(index, initialLocation: index == widget.shell.currentIndex);
+            },
             items: [
               DockItem(icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'Orders', badge: newCount),
               const DockItem(icon: Icons.pin_outlined, activeIcon: Icons.pin, label: 'Handover'),
