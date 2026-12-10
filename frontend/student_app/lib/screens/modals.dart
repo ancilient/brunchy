@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 // PayModal.tsx, CheckoutShortageModal.tsx, CanteenSelectorModal.tsx, CustomerCareModal.tsx
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
@@ -9,6 +10,7 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../ui/icons.dart';
 import '../ui/motion.dart';
+import '../ui/playful.dart';
 import '../ui/states.dart';
 import '../ui/theme.dart';
 
@@ -138,7 +140,7 @@ class PaySheetState extends State<PaySheet> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 48),
               child: Column(children: [
-                const SizedBox(width: 48, height: 48, child: CircularProgressIndicator(color: C.brand, strokeWidth: 4)),
+                const ChaiLoader(size: 60), // a glass filling with chai instead of a spinner
                 const SizedBox(height: 16),
                 txt('Opening Razorpay…', 16, w: w7, align: TextAlign.center),
                 const SizedBox(height: 4),
@@ -827,7 +829,15 @@ class FoodReadySheet extends StatelessWidget {
       onClose: onClose,
       builder: (close) => Column(mainAxisSize: MainAxisSize.min, children: [
         const SizedBox(height: 4),
-        const _ReadyBell(),
+        // The bell rings and honey, idli and chilli confetti burst out from behind it.
+        const SizedBox(
+          width: 112,
+          height: 112,
+          child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+            Positioned(left: -120, right: -120, top: -100, bottom: -100, child: FoodConfettiBurst(delay: Duration(milliseconds: 250), count: 26, reach: 0.9)),
+            _ReadyBell(),
+          ]),
+        ),
         const SizedBox(height: 18),
         txt('Your food is ready!', 22, w: w8, color: C.espresso, font: F.display, align: TextAlign.center),
         const SizedBox(height: 6),
@@ -864,6 +874,14 @@ class _ReadyBell extends StatefulWidget {
 
 class _ReadyBellState extends State<_ReadyBell> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+
+  @override
+  void initState() {
+    super.initState();
+    // Two short buzzes so the student feels it even with the phone in a pocket.
+    HapticFeedback.heavyImpact();
+    Future<void>.delayed(const Duration(milliseconds: 260), HapticFeedback.heavyImpact);
+  }
 
   @override
   void dispose() {

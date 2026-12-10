@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'playful.dart';
 import 'theme.dart';
 
 /// Put on the Cart tab icon in the bottom dock; flying items land there.
@@ -194,16 +195,12 @@ class OrderPlacedBurst extends StatefulWidget {
 }
 
 class _OrderPlacedBurstState extends State<OrderPlacedBurst> with SingleTickerProviderStateMixin {
-  // 0.00-0.30 circle pops in, 0.15-0.50 tick draws, 0.20-0.75 confetti, 0.80-1.00 fade out.
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))
+  // 0.00-0.25 circle pops in, 0.12-0.40 tick draws, 0.18-0.80 idli and chilli confetti, 0.30-0.55 the idli
+  // pops up with a thumbs up, 0.85-1.00 fade out.
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2100))
     ..forward().whenComplete(() {
       if (mounted) widget.onDone();
     });
-
-  static final _pieces = List.generate(14, (i) {
-    final r = math.Random(i * 7 + 3);
-    return (angle: (i / 14) * 2 * math.pi + r.nextDouble() * 0.4, dist: 70.0 + r.nextDouble() * 50, spin: r.nextDouble() * 6 - 3, color: i);
-  });
 
   @override
   void dispose() {
@@ -215,15 +212,14 @@ class _OrderPlacedBurstState extends State<OrderPlacedBurst> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    const colors = [C.brand, C.amber300, C.emerald500, C.brandLight, C.amber500];
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _c,
         builder: (_, __) {
-          final pop = Curves.easeOutBack.transform(_seg(0.0, 0.3));
-          final tick = Curves.easeOutCubic.transform(_seg(0.15, 0.5));
-          final burst = Curves.easeOutCubic.transform(_seg(0.2, 0.75));
-          final fade = 1 - _seg(0.8, 1.0);
+          final pop = Curves.easeOutBack.transform(_seg(0.0, 0.25));
+          final tick = Curves.easeOutCubic.transform(_seg(0.12, 0.4));
+          final idli = Curves.easeOutBack.transform(_seg(0.3, 0.55));
+          final fade = 1 - _seg(0.85, 1.0);
           return Opacity(
             opacity: fade,
             child: Container(
@@ -232,18 +228,8 @@ class _OrderPlacedBurstState extends State<OrderPlacedBurst> with SingleTickerPr
               child: SizedBox(
                 width: 260,
                 height: 260,
-                child: Stack(alignment: Alignment.center, children: [
-                  for (final p in _pieces)
-                    Transform.translate(
-                      offset: Offset(math.cos(p.angle), math.sin(p.angle)) * p.dist * burst + Offset(0, 30 * burst * burst),
-                      child: Transform.rotate(
-                        angle: p.spin * burst,
-                        child: Opacity(
-                          opacity: (1 - _seg(0.55, 0.8)) * (burst > 0 ? 1 : 0),
-                          child: Container(width: 8, height: 4, decoration: BoxDecoration(color: colors[p.color % colors.length], borderRadius: BorderRadius.circular(2))),
-                        ),
-                      ),
-                    ),
+                child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                  Positioned.fill(child: CustomPaint(painter: FoodConfettiPainter(_seg(0.18, 0.8), count: 24, reach: 0.95))),
                   Transform.scale(
                     scale: pop,
                     child: Container(
@@ -255,6 +241,16 @@ class _OrderPlacedBurstState extends State<OrderPlacedBurst> with SingleTickerPr
                         boxShadow: [BoxShadow(color: C.a(C.brand, 0.35), blurRadius: 24, offset: const Offset(0, 10))],
                       ),
                       child: CustomPaint(painter: _TickPainter(tick)),
+                    ),
+                  ),
+                  // A happy idli pops up beside the tick and gives a thumbs up.
+                  Positioned(
+                    right: 44,
+                    top: 104,
+                    child: Transform.scale(
+                      scale: idli,
+                      alignment: Alignment.bottomCenter,
+                      child: CustomPaint(size: const Size(56, 56), painter: IdliThumbsPainter(math.sin(_c.value * math.pi * 10) * (1 - _seg(0.55, 0.85)))),
                     ),
                   ),
                   Positioned(
