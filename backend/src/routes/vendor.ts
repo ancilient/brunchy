@@ -5,7 +5,9 @@ import { badRequest, forbidden, unauthorized } from '../errors.js';
 import { currentUser, requireAuth, requireRole } from '../middleware/auth.js';
 import { type VendorPermissions, tokenRevoked, vendorPermissions } from '../services/access.js';
 import { openVendorStallSession } from '../services/auth.js';
+import * as batches from '../services/batches.js';
 import * as bills from '../services/bills.js';
+import { closeDay, getClosingStatement } from '../services/closing.js';
 import { getVendorDashboard } from '../services/reports.js';
 import { parseId } from '../util.js';
 
@@ -100,8 +102,65 @@ vendorRouter.patch('/vendor/bills/:id/status', allow('acceptOrders', 'accept or 
 });
 
 vendorRouter.post('/vendor/bills/:id/handover', allow('acceptOrders', 'hand over orders'), async (req, res) => {
-  const body = z.object({ code: pickupCode }).parse(req.body);
-  res.json(await bills.handover(currentUser(req), idParam(req.params.id, 'bill'), body.code));
+  // offlineAt: only when the app reconciles a handover it recorded while offline (device time, ISO 8601).
+  const body = z.object({ code: pickupCode, offlineAt: z.string().datetime({ offset: true }).optional() }).parse(req.body);
+  res.json(await bills.handover(currentUser(req), idParam(req.params.id, 'bill'), body.code, body.offlineAt));
+});
+
+// ---------------------------------------------------------------- batches (Backend Change Guide section 5)
+
+/** The batches waiting for the vendor's decision, with item totals, notes, kitchen load and settings. */
+vendorRouter.get('/vendor/batches', async (req, res) => {
+  res.json(await batches.listVendorBatches(currentUser(req)));
+});
+
+/** Accept the whole batch in one transaction (no partial ids). */
+vendorRouter.post('/vendor/batches/:id/accept', allow('acceptOrders', 'accept orders'), async (req, res) => {
+  const body = z.object({ prepMinutes: z.number().int().min(1).max(60).optional() }).parse(req.body ?? {});
+  res.json(await batches.decideBatch(currentUser(req), idParam(req.params.id, 'batch'), { action: 'accept', prepMinutes: body.prepMinutes }));
+});
+
+/** Decline the whole batch: every bill is rejected and refunded (bill plus its fee shares). */
+vendorRouter.post('/vendor/batches/:id/decline', allow('acceptOrders', 'decline orders'), async (req, res) => {
+  const body = z.object({ reason: z.enum(bills.REJECT_REASONS) }).parse(req.body ?? {});
+  res.json(await batches.decideBatch(currentUser(req), idParam(req.params.id, 'batch'), { action: 'decline', reason: body.reason }));
+});
+
+vendorRouter.post('/vendor/batches/delay', allow('acceptOrders', 'delay batches'), async (req, res) => {
+  const body = z.object({ minutes: z.union([z.literal(5), z.literal(10), z.literal(15)]) }).parse(req.body ?? {});
+  res.json(await batches.delayNextBatch(currentUser(req), body.minutes));
+});
+
+vendorRouter.patch('/vendor/stall/settings', allow('acceptOrders', 'change stall settings'), async (req, res) => {
+  const body = z
+    .object({ batchSize: z.number().int().min(1).max(100).optional(), batchCloseMin: z.number().int().min(1).max(30).optional() })
+    .refine((b) => b.batchSize !== undefined || b.batchCloseMin !== undefined, 'Send batchSize and/or batchCloseMin')
+    .parse(req.body ?? {});
+  res.json(await batches.updateStallSettings(currentUser(req), body));
+});
+
+// ---------------------------------------------------------------- history, corrections, closing
+
+vendorRouter.get('/vendor/bills/:id/history', async (req, res) => {
+  const perms = withPerms(req).vendorPermissions;
+  res.json(await bills.billHistory(currentUser(req), idParam(req.params.id, 'bill'), { correctOrders: Boolean(perms?.correctOrders) }));
+});
+
+/** Manual collection when the counter device failed. Needs correctOrders (off by default, set in the admin panel). */
+vendorRouter.post('/vendor/bills/:id/manual-collect', allow('correctOrders', 'correct orders'), async (req, res) => {
+  const body = z.object({ code: pickupCode, reason: z.string().trim().min(3).max(200) }).parse(req.body ?? {});
+  res.json(await bills.manualCollect(currentUser(req), idParam(req.params.id, 'bill'), body));
+});
+
+const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date is YYYY-MM-DD');
+
+vendorRouter.get('/vendor/reports/closing', allow('viewEarnings', 'see the closing statement'), async (req, res) => {
+  res.json(await getClosingStatement(currentUser(req), ymd.parse(String(req.query.date ?? ''))));
+});
+
+vendorRouter.post('/vendor/day/close', allow('viewEarnings', 'close the day'), async (req, res) => {
+  const body = z.object({ date: ymd, confirmPending: z.boolean().default(false) }).parse(req.body ?? {});
+  res.json(await closeDay(currentUser(req), body.date, body.confirmPending));
 });
 
 vendorRouter.patch('/vendor/products/:id', allow('editMenu', 'change the menu'), async (req, res) => {

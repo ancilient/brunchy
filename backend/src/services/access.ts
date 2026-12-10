@@ -20,8 +20,17 @@ export interface VendorPermissions {
   changePrices: boolean;
   uploadPhotos: boolean;
   viewEarnings: boolean;
+  /** Manual collection correction when the counter device failed (trusted staff only). */
+  correctOrders: boolean;
 }
-export const VENDOR_DEFAULT: VendorPermissions = { acceptOrders: true, editMenu: true, changePrices: false, uploadPhotos: true, viewEarnings: true };
+export const VENDOR_DEFAULT: VendorPermissions = {
+  acceptOrders: true,
+  editMenu: true,
+  changePrices: false,
+  uploadPhotos: true,
+  viewEarnings: true,
+  correctOrders: false,
+};
 
 export const parseJson = <T>(v: unknown): T | null => (v == null ? null : typeof v === 'string' ? (JSON.parse(v) as T) : (v as T));
 

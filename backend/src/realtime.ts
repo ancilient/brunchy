@@ -57,6 +57,20 @@ export async function publishBills(billIds: number[], event: 'bill.new' | 'bill.
   }
 }
 
+/**
+ * A batch closed for review (batch.ready) or changed (batch.updated): the stall's phones refetch GET /vendor/batches.
+ * Call after the transaction commits.
+ */
+export async function publishBatch(batchId: number, event: 'batch.ready' | 'batch.updated') {
+  if (!io) return;
+  try {
+    const [b] = await pool.query<import('mysql2/promise').RowDataPacket[]>('SELECT stall_id FROM batches WHERE batch_id = ?', [batchId]);
+    if (b[0]) io.to(`stall:${b[0].stall_id}`).emit(event, { id: String(batchId) });
+  } catch (err) {
+    logger.error({ err }, 'publishBatch failed');
+  }
+}
+
 export async function publishOrder(orderId: number) {
   if (!io) return;
   try {
