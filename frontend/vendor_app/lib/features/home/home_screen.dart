@@ -16,6 +16,7 @@ import '../orders/orders_state.dart';
 import '../../data/models/dashboard_period.dart';
 import '../../services/realtime_connection_state.dart';
 import '../stall_control/stall_control_cubit.dart';
+import '../../core/widgets/app_version_text.dart';
 import '../../core/widgets/brand_logo.dart';
 import '../../core/widgets/sliding_tabs.dart';
 import '../../core/widgets/app_dialog.dart';
@@ -229,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
-              child: Text('Brunchy Vendor v1.0.0+1',
+              child: AppVersionText(prefix: 'Brunchy Vendor v',
                   style: Theme.of(context).textTheme.labelSmall)),
         ]),
       ),

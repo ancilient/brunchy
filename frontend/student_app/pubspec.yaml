@@ -39,6 +39,7 @@ flutter:
     - assets/services/
     - assets/empty/
     - assets/brand/tamil_breakfast.jpg
+    - assets/brand/google_g.svg
 
 # Yellow burger app icon (the real full-bleed square logo, app icon/original). Run: dart run flutter_launcher_icons
 # The adaptive background is the icon's own yellow, so the inset foreground blends into it seamlessly.

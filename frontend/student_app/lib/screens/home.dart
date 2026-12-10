@@ -1009,10 +1009,10 @@ class _FadeSlideInState extends State<_FadeSlideIn> with SingleTickerProviderSta
 
 /// A status dot with a soft ring that keeps pulsing outwards (only while [pulse]).
 class _PulseDot extends StatefulWidget {
-  const _PulseDot({required this.color, required this.pulse, this.size = 8});
+  const _PulseDot({required this.color, required this.pulse});
   final Color color;
   final bool pulse;
-  final double size;
+  static const double size = 8;
   @override
   State<_PulseDot> createState() => _PulseDotState();
 }
@@ -1041,7 +1041,7 @@ class _PulseDotState extends State<_PulseDot> with SingleTickerProviderStateMixi
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.size;
+    final s = _PulseDot.size;
     return SizedBox(
       width: s, height: s,
       child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
