@@ -3,6 +3,7 @@
 // so the stall comes from the server and there is nothing to pick here.
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
@@ -106,10 +107,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             onPressed: loading ? null : _google,
                             child: loading
                                 ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                                : const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                    Text('G', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF4285F4))),
-                                    SizedBox(width: 12),
-                                    Text('Sign in with Google',
+                                : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                    // Google's official four-colour "G" (Google sign-in button branding).
+                                    SvgPicture.asset('assets/brand/google_g.svg', width: 20, height: 20),
+                                    const SizedBox(width: 12),
+                                    const Text('Sign in with Google',
                                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary)),
                                   ]),
                           ),

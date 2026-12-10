@@ -16,6 +16,7 @@ import '../orders/orders_state.dart';
 import '../../data/models/dashboard_period.dart';
 import '../../services/realtime_connection_state.dart';
 import '../stall_control/stall_control_cubit.dart';
+import '../../core/widgets/app_version_text.dart';
 import '../../core/widgets/brand_logo.dart';
 import '../../core/widgets/sliding_tabs.dart';
 import '../../core/widgets/app_dialog.dart';
@@ -28,6 +29,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// Index of the Dashboard branch in the bottom dock (Orders, Handover, Menu, Inventory, Dashboard).
+  static const _dashboardTab = 4;
+
   @override
   void initState() {
     super.initState();
@@ -149,7 +153,14 @@ class _HomeScreenState extends State<HomeScreen> {
           final newCount = state is OrdersLoaded ? state.newOrderCount : 0;
           return AnimatedDock(
             currentIndex: widget.shell.currentIndex,
-            onTap: (index) => widget.shell.goBranch(index, initialLocation: index == widget.shell.currentIndex),
+            onTap: (index) {
+              // Dashboard (last tab): refresh its figures every time it is opened, so a handover counts at once.
+              if (index == _dashboardTab) {
+                final stallId = sl<LocalStorageService>().getStallId(DateFormatter.todayKey());
+                if (stallId != null) sl<DashboardCubit>().refresh(stallId: stallId);
+              }
+              widget.shell.goBranch(index, initialLocation: index == widget.shell.currentIndex);
+            },
             items: [
               DockItem(icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long, label: 'Orders', badge: newCount),
               const DockItem(icon: Icons.pin_outlined, activeIcon: Icons.pin, label: 'Handover'),
@@ -229,7 +240,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
-              child: Text('Brunchy Vendor v1.0.0+1',
+              child: AppVersionText(prefix: 'Brunchy Vendor v',
                   style: Theme.of(context).textTheme.labelSmall)),
         ]),
       ),

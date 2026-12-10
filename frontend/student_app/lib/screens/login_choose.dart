@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../api/api_client.dart';
 import '../api/google_auth.dart';
@@ -222,33 +223,11 @@ class LoginScreenState extends State<LoginScreen> {
   }
 }
 
-/// Google's four-colour "G" mark, drawn so no image asset is needed.
+/// Google's official four-colour "G" (the vector from Google's sign-in button branding), at the 20 px size Google uses.
 class _GoogleG extends StatelessWidget {
   const _GoogleG();
   @override
-  Widget build(BuildContext context) => const SizedBox(width: 20, height: 20, child: CustomPaint(painter: _GooglePainter()));
-}
-
-class _GooglePainter extends CustomPainter {
-  const _GooglePainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = size.width * 0.2;
-    final rect = Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
-    Paint p(Color c) => Paint()
-      ..color = c
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke;
-    const deg = 3.14159265 / 180;
-    canvas.drawArc(rect, -40 * deg, -100 * deg, false, p(const Color(0xFFEA4335))); // red (top)
-    canvas.drawArc(rect, -140 * deg, -90 * deg, false, p(const Color(0xFFFBBC05))); // yellow (left)
-    canvas.drawArc(rect, 130 * deg, -95 * deg, false, p(const Color(0xFF34A853))); // green (bottom)
-    canvas.drawArc(rect, 35 * deg, -75 * deg, false, p(const Color(0xFF4285F4))); // blue (right)
-    canvas.drawLine(Offset(size.width / 2, size.height / 2), Offset(size.width - stroke / 2, size.height / 2), p(const Color(0xFF4285F4)));
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  Widget build(BuildContext context) => SvgPicture.asset('assets/brand/google_g.svg', width: 20, height: 20);
 }
 
 class ChooseCanteenScreen extends StatelessWidget {

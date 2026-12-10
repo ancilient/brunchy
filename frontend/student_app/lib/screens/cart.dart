@@ -180,7 +180,7 @@ class CartScreen extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     txt('My Cart', 20, w: w7, font: F.display),
                     const SizedBox(height: 2),
-                    txt('${s.cartCanteen?.name ?? 'Canteen'} · ${s.cart.length} item${s.cart.length > 1 ? 's' : ''}', 12, color: C.slate500),
+                    txt('${s.cartCanteen?.name ?? 'Canteen'} · ${s.cart.length} item${s.cart.length == 1 ? '' : 's'}', 12, color: C.slate500),
                   ]),
                 ),
                 if (s.cart.isNotEmpty)

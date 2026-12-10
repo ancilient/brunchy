@@ -752,9 +752,9 @@ class _GreetingHeaderState extends State<GreetingHeader> with TickerProviderStat
     super.dispose();
   }
 
-  static int slotFor(int hour) => hour >= 5 && hour < 11
+  static int slotFor(int hour) => hour >= 5 && hour < 12
       ? 0
-      : hour >= 11 && hour < 16
+      : hour >= 12 && hour < 16
           ? 1
           : hour >= 16 && hour < 20
               ? 2
