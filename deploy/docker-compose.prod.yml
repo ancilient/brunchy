@@ -75,9 +75,12 @@ services:
     environment:
       API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in deploy/.env}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:?set ADMIN_DOMAIN in deploy/.env}
+      # Staging API (docker-compose.staging.yml). Without staging, leave it unset: the default is a name nobody uses.
+      STAGING_DOMAIN: ${STAGING_DOMAIN:-staging.invalid}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./uploads:/srv/uploads:ro   # food photos (see docs/admin-guide.md)
+      - ./staging-uploads:/srv/staging-uploads:ro
       - ./admin:/srv/admin:ro       # admin dashboard build (admin_web/dist), see deploy/README.md
       - caddy-data:/data
       - caddy-config:/config

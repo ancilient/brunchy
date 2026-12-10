@@ -15,6 +15,21 @@
 	}
 }
 
+# Staging API (docker-compose.staging.yml): a separate test copy of the backend with its own database and Razorpay
+# TEST keys. Photos it stores are served from deploy/staging-uploads.
+{$STAGING_DOMAIN} {
+	encode zstd gzip
+
+	handle_path /uploads/* {
+		root * /srv/staging-uploads
+		file_server
+	}
+
+	handle {
+		reverse_proxy api-staging:4000
+	}
+}
+
 # Admin dashboard (admin_web): the built files from deploy/admin, plus the API on the same address
 # (/api and /socket.io), so the panel's sign-in cookie is first-party and no CORS is needed.
 # Build and upload: see deploy/README.md, "Admin dashboard".

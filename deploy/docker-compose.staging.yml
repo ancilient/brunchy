@@ -1,0 +1,79 @@
+# Staging stack: a second, separate copy of the Brunchy backend on the same VPS, for team testing.
+# Own MySQL database and Redis, always on Razorpay TEST keys, so testers can pay with test cards and nothing touches
+# production. Caddy (from docker-compose.prod.yml) serves it at https://<STAGING_DOMAIN>.
+#   cd deploy && bash staging.sh setup      (first time)  |  bash staging.sh deploy   (after git pull)
+# Settings come from deploy/.env.staging (made by staging.sh; never committed).
+#
+# Every service has a staging-only name: the API also joins production's network (so production's Caddy can reach it),
+# and Docker registers service names on every network a container joins. Names like "api" or "mysql" would clash with
+# production's containers there.
+
+name: brunchy-staging
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  staging-mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set in deploy/.env.staging}
+      MYSQL_DATABASE: brunchy
+      MYSQL_USER: brunchy
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set in deploy/.env.staging}
+    command: ["--default-time-zone=+00:00", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    logging: *logging
+
+  staging-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  api-staging:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    image: brunchy-api-staging
+    restart: unless-stopped
+    env_file: .env.staging
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      DB_HOST: staging-mysql
+      DB_PORT: "3306"
+      DB_USER: brunchy
+      DB_NAME: brunchy
+      REDIS_URL: redis://staging-redis:6379/0
+      UPLOADS_DIR: /app/uploads
+      PUBLIC_UPLOADS_URL: https://${STAGING_DOMAIN}/uploads
+    volumes:
+      - ./staging-uploads:/app/uploads
+    depends_on:
+      staging-mysql: { condition: service_healthy }
+      staging-redis: { condition: service_healthy }
+    networks:
+      - default
+      - edge # production's network, so its Caddy can proxy https://<STAGING_DOMAIN> to api-staging:4000
+    logging: *logging
+
+networks:
+  edge:
+    external: true
+    name: deploy_default
+
+volumes:
+  mysql-data:
