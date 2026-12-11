@@ -422,6 +422,18 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// The app went to the background: close the live connection. The server treats a connected student
+  /// as "in the app" and sends only in-app inbox entries; closing it lets order alerts reach the phone at once.
+  void onAppHidden() => _realtime.disconnect();
+
+  /// Back in the foreground: reconnect. On connect the catch-up reloads orders and the inbox, so an order
+  /// accepted or marked Ready meanwhile shows its new status straight away.
+  void onAppResumed() {
+    if (!currentUser.isLoggedIn) return;
+    _realtime.connect();
+    unawaited(refreshOrders());
+  }
+
   void _forgetSession() {
     unawaited(_google.signOut());
     _realtime.disconnect();
