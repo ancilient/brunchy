@@ -76,6 +76,20 @@ async function promoAllowed(userId: number) {
   return true;
 }
 
+/**
+ * Student events that never count toward, or get blocked by, the 4-a-day cap: refunds, and the
+ * "placed" / "accepted" confirmations (one order already sends up to three, so counting them
+ * would silence "ready" on a student's second order of the day).
+ */
+export function isCapExempt(eventKey: string) {
+  return (
+    eventKey === 'order.refund_done' ||
+    eventKey === 'order.placed' ||
+    eventKey === 'order.accepted' ||
+    eventKey.startsWith('order.item_unavailable')
+  );
+}
+
 async function bumpCounters(userId: number, kind: 'order' | 'vendor' | 'admin' | 'promo', eventKey: string) {
   const day = await istToday();
   await exec(
@@ -94,14 +108,13 @@ async function bumpCounters(userId: number, kind: 'order' | 'vendor' | 'admin' |
     );
     return;
   }
-  const skipCap = eventKey === 'order.refund_done' || eventKey.startsWith('order.item_unavailable');
-  if (!skipCap) {
+  if (!isCapExempt(eventKey)) {
     await exec(pool, `UPDATE notification_counters SET total_day = total_day + 1 WHERE user_id = ? AND counter_date = ?`, [userId, day]);
   }
 }
 
 async function withinDailyCap(userId: number, eventKey: string) {
-  if (eventKey === 'order.refund_done' || eventKey.startsWith('order.item_unavailable')) return true;
+  if (isCapExempt(eventKey)) return true;
   const day = await istToday();
   const c = await one<{ total_day: number }>(pool, 'SELECT total_day FROM notification_counters WHERE user_id = ? AND counter_date = ?', [userId, day]);
   return (c?.total_day ?? 0) < 4;
@@ -279,6 +292,13 @@ export async function onBillUpdated(bill: BillView, prevStatus?: string) {
   if (bill.status === 'accepted' && prevStatus !== 'accepted') {
     const { cancelNewBillWatchJobs, scheduleAlmostReady } = await import('./jobs.js');
     await cancelNewBillWatchJobs(Number(bill.id));
+    await notifyUser({
+      eventKey: 'order.accepted',
+      userId,
+      dedupeKey: `bill:${bill.id}:accepted`,
+      vars: billNotifyVars(bill),
+      payload: { orderId: bill.orderId, billId: bill.id },
+    });
     if (bill.estimatedReadyAt) {
       const readyAt = new Date(bill.estimatedReadyAt);
       const prepMin = (readyAt.getTime() - Date.now()) / 60_000;
@@ -306,7 +326,25 @@ async function maybeRejectSpike(stallId: number, canteenId: number, stallName: s
   });
 }
 
+/** "Burger Hub", "Burger Hub and Chai Corner", or "3 stalls". */
+function stallsLabel(bills: BillView[]) {
+  const names = [...new Set(bills.map((b) => b.stallName))];
+  if (names.length <= 2) return names.join(' and ');
+  return `${names.length} stalls`;
+}
+
 export async function onOrderPaid(orderId: number, userId: number, bills: BillView[]) {
+  // The student is usually still in the app when payment completes, so force the system alert:
+  // without it nothing confirms the order went through and students pay twice.
+  await notifyUser({
+    eventKey: 'order.placed',
+    userId,
+    dedupeKey: `order:${orderId}:placed`,
+    vars: { stall: stallsLabel(bills), item: firstItemLabel(bills[0]!), order_id: orderId },
+    payload: { orderId: String(orderId) },
+    force: true,
+  });
+
   const ready = bills.filter((b) => b.status === 'ready').length;
   const total = bills.length;
   if (ready > 0 && ready < total) {

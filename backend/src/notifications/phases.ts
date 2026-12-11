@@ -1,6 +1,8 @@
 /** Rollout phases from the spec (launch in three phases). */
 
 export const PHASE_1_EVENTS = new Set([
+  'order.placed',
+  'order.accepted',
   'order.ready',
   'order.not_collected_1',
   'order.item_unavailable',
