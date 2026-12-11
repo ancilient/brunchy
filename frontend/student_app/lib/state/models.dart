@@ -84,26 +84,28 @@ class Product {
 }
 
 class CartLine {
-  CartLine({required this.productId, required this.quantity});
+  CartLine({required this.productId, required this.quantity, this.note = ''});
   final int productId;
   int quantity;
-  Map<String, dynamic> toJson() => {'product_id': productId, 'quantity': quantity};
-  factory CartLine.fromJson(Map<String, dynamic> j) => CartLine(productId: j['product_id'] as int, quantity: j['quantity'] as int);
+  String note;
+  Map<String, dynamic> toJson() => {'product_id': productId, 'quantity': quantity, 'note': note};
+  factory CartLine.fromJson(Map<String, dynamic> j) => CartLine(productId: j['product_id'] as int, quantity: j['quantity'] as int, note: j['note'] as String? ?? '');
 }
 
 class BillItem {
-  BillItem({required this.itemId, required this.productId, required this.productName, required this.price, required this.gstRate, required this.quantity, this.itemStatus = 'active'});
+  BillItem({required this.itemId, required this.productId, required this.productName, required this.price, required this.gstRate, required this.quantity, this.itemStatus = 'active', this.note});
   final int itemId;
   final int productId;
   final String productName;
   final double price;
   final double gstRate;
   final int quantity;
+  final String? note;
   final String itemStatus; // 'active' | 'unavailable_refunded'
 
   Map<String, dynamic> toJson() => {
         'item_id': itemId, 'product_id': productId, 'product_name': productName, 'price': price,
-        'gst_rate': gstRate, 'quantity': quantity, 'item_status': itemStatus,
+        'gst_rate': gstRate, 'quantity': quantity, 'item_status': itemStatus, 'note': note,
       };
   factory BillItem.fromJson(Map<String, dynamic> j) => BillItem(
         itemId: j['item_id'] as int,
@@ -113,6 +115,7 @@ class BillItem {
         gstRate: (j['gst_rate'] as num).toDouble(),
         quantity: j['quantity'] as int,
         itemStatus: (j['item_status'] as String?) ?? 'active',
+        note: j['note'] as String?,
       );
 }
 

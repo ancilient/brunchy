@@ -325,6 +325,7 @@ class _BillCard extends StatelessWidget {
                 Expanded(
                   child: Text.rich(TextSpan(style: ts(12, w: w6, color: C.slate800), children: [
                     TextSpan(text: '${it.quantity}x ${it.productName}'),
+                    if (it.note?.isNotEmpty == true) TextSpan(text: '\nKitchen note: ${it.note}'),
                     if (it.itemStatus == 'unavailable_refunded') TextSpan(text: ' (Unavailable - Refunded)', style: ts(12, w: w7, color: C.rose600)),
                   ])),
                 ),

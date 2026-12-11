@@ -505,6 +505,14 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
+  void updateCartNote(int productId, String note) {
+    if (note.length > 200) throw ArgumentError('Kitchen notes must be at most 200 characters.');
+    final index = cart.indexWhere((line) => line.productId == productId);
+    if (index < 0) return;
+    cart[index].note = note;
+    _changed();
+  }
+
   void clearCart() {
     cart = [];
     _changed();
@@ -531,7 +539,7 @@ class AppState extends ChangeNotifier {
         final canteenId = productById(cart.first.productId)?.canteenId ?? selectedCanteenId;
         r = await api.post('/checkout', {
           'canteenId': '$canteenId',
-          'items': [for (final l in cart) {'productId': '${l.productId}', 'qty': l.quantity}],
+          'items': [for (final l in cart) {'productId': '${l.productId}', 'qty': l.quantity, if (l.note.trim().isNotEmpty) 'note': l.note.trim()}],
           'idempotencyKey': _newKey(),
         });
       }

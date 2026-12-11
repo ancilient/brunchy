@@ -99,6 +99,7 @@ StallBill billFromApi(Map<String, dynamic> j) {
               gstRate: _num(i['gstRate']),
               quantity: (i['quantity'] as num).toInt(),
               itemStatus: (i['status'] as String?) ?? 'active',
+              note: i['note'] as String?,
             ))
         .toList(),
   );

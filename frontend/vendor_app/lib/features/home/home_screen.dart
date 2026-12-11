@@ -8,7 +8,9 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../injection_container.dart';
 import '../../services/local_storage_service.dart';
-import '../../data/repositories/inventory_repository.dart';
+import '../dashboard/closing_screen.dart';
+import '../../data/remote/remote_order_repository.dart';
+import '../../data/repositories/order_repository.dart';
 import '../../core/utils/date_formatter.dart';
 import '../orders/orders_cubit.dart';
 import '../menu/menu_cubit.dart';
@@ -271,61 +273,22 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _showEndDayDialog(BuildContext context) async {
-    final ordersState = sl<OrdersCubit>().state;
-    int activeCount = 0;
-    if (ordersState is OrdersLoaded) {
-      activeCount = ordersState.newOrders.length +
-          ordersState.preparingOrders.length +
-          ordersState.readyOrders.length;
-    }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AppDialog(
-        title: Text(activeCount > 0 ? '⚠ Active Orders' : 'End Day?'),
-        content: Text(activeCount > 0
-            ? 'You have $activeCount active orders. Ending your day will cancel them and refund the students. This cannot be undone.'
-            : 'End your day? This saves today\'s inventory as tomorrow\'s opening stock.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(activeCount > 0 ? 'Keep Working' : 'Cancel')),
-          ElevatedButton(
-            style:
-                ElevatedButton.styleFrom(backgroundColor: AppColors.errorRed),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(activeCount > 0 ? 'Cancel All & End Day' : 'End Day'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && context.mounted) {
-      final storage = sl<LocalStorageService>();
-      final stallId =
-          storage.getStallId(DateFormatter.todayKey()) ?? 'stall_001';
-      // [API-017] POST /stalls/{stallId}/inventory/end-day
-      await sl<InventoryRepository>()
-          .closeDay(stallId: stallId, forceClose: activeCount > 0);
-      // Only reached when closeDay succeeded: the day is over, so the stall must be picked again.
-      await storage.clearDailySelection();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Day ended. Tomorrow\'s opening stock saved.')));
-        context.go('/choose-canteen');
-      }
-    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ClosingScreen()));
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
     final storage = sl<LocalStorageService>();
-    final hasOffline = storage.hasPendingOfflineActions;
-    final queueCount = storage.getOfflineQueue().length;
+    final repo = sl<OrderRepository>();
+    final pendingHandovers = repo is RemoteOrderRepository ? repo.pendingHandovers.length : 0;
+    final hasOffline = pendingHandovers > 0 || storage.hasPendingOfflineActions;
+    final queueCount = pendingHandovers + storage.getOfflineQueue().length;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AppDialog(
         title: Text(hasOffline ? '⚠ Unsynced Offline Actions' : 'Log Out?'),
         content: Text(hasOffline
-            ? 'You have $queueCount pending action(s) waiting to sync with the server. Logging out now will discard these actions.\n\nAre you sure you want to log out?'
+            ? '$queueCount action(s) still need reconciliation. Reconcile offline handovers before logging out. Saved handovers remain on this device for the same account and stall.'
             : 'Are you sure you want to log out of Brunchy Vendor? You will need to sign in again to access this stall.'),
         actions: [
           TextButton(
@@ -343,6 +306,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     if (confirmed == true && context.mounted) {
+      await sl<OrdersCubit>().stopSession();
       await storage.clearSession();
       if (context.mounted) {
         context.go('/login');

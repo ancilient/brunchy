@@ -45,3 +45,8 @@ deploy/staging-uploads/
 deploy/uploads/*
 !deploy/uploads/.gitkeep
 notifications/backend/node_modules
+
+# ---- Local coding-tool data (per machine, never committed) ----
+.projectmem/
+.codegraph/
+

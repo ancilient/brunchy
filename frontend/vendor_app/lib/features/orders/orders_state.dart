@@ -79,35 +79,14 @@ class OrdersLoaded extends OrdersState {
   String get overloadStatusText {
     switch (overloadLevel) {
       case 1:
-        return 'THROTTLED • Est. wait ~${newOrders.length * 2} min';
+        return 'THROTTLED • Review kitchen workload';
       case 2:
-        return 'OVERLOAD: MENU TRIM • Complex items hidden';
+        return 'OVERLOAD • Review menu availability';
       case 3:
-        return 'GRIDLOCK • Stall paused to clear rush';
+        return acceptingOrders ? 'GRIDLOCK • Pause requested; check stall status' : 'GRIDLOCK • New orders stopped';
       default:
         return 'Normal flow';
     }
-  }
-
-  /// Groups queued orders into 2-minute time batches (FIFO)
-  Map<String, List<Order>> get batches {
-    final map = <String, List<Order>>{};
-    if (newOrders.isEmpty) return map;
-
-    final sorted = List<Order>.from(newOrders)..sort((a, b) => a.placedAt.compareTo(b.placedAt));
-    int batchIndex = 0;
-    DateTime? windowStart;
-
-    for (final order in sorted) {
-      if (windowStart == null || order.placedAt.difference(windowStart).inSeconds > 120) {
-        windowStart = order.placedAt;
-        batchIndex++;
-      }
-      final letter = String.fromCharCode(64 + ((batchIndex - 1) % 26 + 1));
-      final batchKey = 'Batch $letter';
-      map.putIfAbsent(batchKey, () => []).add(order);
-    }
-    return map;
   }
 
   OrdersLoaded copyWith({

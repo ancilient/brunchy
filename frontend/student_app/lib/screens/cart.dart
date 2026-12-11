@@ -1,5 +1,6 @@
 // CartScreen.tsx
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
@@ -288,7 +289,37 @@ class CartScreen extends StatelessWidget {
           pill('Separate bill & code per stall', bg: C.orange100, fg: C.brand, radius: 99),
         ]),
         const SizedBox(height: 4),
-        for (var i = 0; i < rows.length; i++) _itemRow(s, rows[i].$1, rows[i].$2, divider: i < rows.length - 1),
+        for (var i = 0; i < rows.length; i++) ...[
+          _itemRow(s, rows[i].$1, rows[i].$2, divider: false),
+          TextFormField(
+            key: ValueKey('kitchen-note-${rows[i].$2.productId}'),
+            initialValue: rows[i].$2.note,
+            maxLength: 200,
+            inputFormatters: [TextInputFormatter.withFunction((oldValue, newValue) => newValue.text.length <= 200 ? newValue : oldValue)],
+            minLines: 1,
+            maxLines: 2,
+            style: ts(12, color: C.slate800),
+            // Same look as the Customer Care message box: soft fill, rounded, the app's own fonts.
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'Note for the kitchen (e.g. less spicy)',
+              hintStyle: ts(12, color: C.slate400),
+              counterStyle: ts(10, color: C.slate400),
+              filled: true,
+              fillColor: C.slate50,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              prefixIcon: const Padding(
+                padding: EdgeInsets.only(left: 12, right: 8),
+                child: LIcon('MessageSquare', size: 14, color: C.slate400, strokeWidth: 2.2),
+              ),
+              prefixIconConstraints: const BoxConstraints(minWidth: 34),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: C.slate200)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: C.brand, width: 1.4)),
+            ),
+            onChanged: (value) => s.updateCartNote(rows[i].$2.productId, value),
+          ),
+          if (i < rows.length - 1) const Divider(),
+        ],
       ]),
     );
   }

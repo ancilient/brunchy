@@ -1,3 +1,4 @@
+import '../batches/batches_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,6 +16,7 @@ import '../../injection_container.dart';
 import '../../services/local_storage_service.dart';
 import '../../services/realtime_connection_state.dart';
 import 'orders_cubit.dart';
+import 'order_history_screen.dart';
 import 'orders_state.dart';
 import 'widgets/otp_entry_sheet.dart';
 import '../handover/handover_result.dart';
@@ -27,7 +29,12 @@ class OrdersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<OrdersCubit, OrdersState>(
+    return BlocConsumer<OrdersCubit, OrdersState>(
+      listener: (context, state) {
+        if (state is OrderActionError && state.orderId.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(state.message)));
+        }
+      },
       builder: (context, state) {
         if (state is OrdersInitial || state is OrdersLoading) {
           return const Center(
@@ -54,7 +61,13 @@ class OrdersScreen extends StatelessWidget {
               _ReconnectingBanner(),
 
             // Capacity Gate & Simulation Bar
-            _CapacityGateBar(loaded: loaded),
+            ListTile(
+              leading: const Icon(Icons.view_module_outlined),
+              title: const Text('Review batches'),
+              subtitle: const Text('Review items before accepting orders'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BatchesScreen())),
+            ),
 
             // Overload Protection Banner
             if (loaded.overloadLevel > 0) _OverloadBanner(loaded: loaded),
@@ -66,12 +79,6 @@ class OrdersScreen extends StatelessWidget {
             if (loaded.activeFilter == OrderFilter.preparing &&
                 loaded.makeList.isNotEmpty)
               _MakeListBar(makeList: loaded.makeList),
-
-            // Batch Actions Bar (shown when batches exist)
-            if (loaded.batches.isNotEmpty &&
-                (loaded.activeFilter == OrderFilter.newOrders ||
-                    loaded.activeFilter == OrderFilter.preparing))
-              _BatchActionBar(loaded: loaded),
 
             Expanded(child: _OrderList(loaded: loaded, state: state)),
           ],
@@ -162,65 +169,6 @@ class _AcceptingOrdersToggle extends StatelessWidget {
                 if (stop == true) await cubit.setAcceptingOrders(false);
               }),
         ]));
-  }
-}
-
-class _CapacityGateBar extends StatelessWidget {
-  final OrdersLoaded loaded;
-  const _CapacityGateBar({required this.loaded});
-
-  /// The limit only controls auto-start on this phone: queued orders start by themselves while fewer than this many
-  /// are cooking. It does not stop students ordering (use the Accepting orders switch for that). 0 = start by FIRE only.
-  void _onSliderChanged(BuildContext context, double value) =>
-      context.read<OrdersCubit>().setMaxCapacity(value.round());
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.cardWhite,
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.speed, size: 20, color: AppColors.primary),
-              const SizedBox(width: 6),
-              Text(
-                loaded.maxCapacity == 0
-                    ? 'Auto-start: off (tap FIRE to start orders)'
-                    : 'Auto-start up to ${loaded.maxCapacity} orders at once',
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                    color: AppColors.ink),
-              ),
-              const Spacer(),
-            ],
-          ),
-          SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 6,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
-              activeTrackColor: loaded.maxCapacity == 0
-                  ? AppColors.grey500
-                  : AppColors.primary,
-              thumbColor: loaded.maxCapacity == 0
-                  ? AppColors.grey500
-                  : AppColors.primary,
-            ),
-            child: Slider(
-              value: loaded.maxCapacity.toDouble(),
-              min: 0,
-              max: 50,
-              divisions: 50,
-              label: '${loaded.maxCapacity}',
-              onChanged: (val) => _onSliderChanged(context, val),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -329,86 +277,6 @@ class _MakeListBar extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _BatchActionBar extends StatelessWidget {
-  final OrdersLoaded loaded;
-  const _BatchActionBar({required this.loaded});
-
-  @override
-  Widget build(BuildContext context) {
-    final firstBatch = loaded.batches.entries.firstOrNull;
-    if (firstBatch == null) return const SizedBox.shrink();
-
-    final batchName = firstBatch.key;
-    final batchOrders = firstBatch.value;
-    final orderIds = batchOrders.map((o) => o.id).toList();
-
-    return Container(
-      color: AppColors.grey100,
-      padding:
-          const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 6),
-      child: Row(
-        children: [
-          Text(
-            '$batchName (${batchOrders.length} ${batchOrders.length == 1 ? 'order' : 'orders'})',
-            style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-                color: AppColors.ink),
-          ),
-          const Spacer(),
-          if (loaded.activeFilter == OrderFilter.newOrders)
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                minimumSize: const Size(0, 36),
-              ),
-              icon: const Icon(Icons.local_fire_department,
-                  size: 16, color: Colors.white),
-              label: Text('FIRE $batchName',
-                  style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white)),
-              onPressed: () async {
-                await context.read<OrdersCubit>().fireBatch(orderIds);
-                if (context.mounted) _showResult(context);
-              },
-            ),
-          if (loaded.activeFilter == OrderFilter.preparing)
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.successGreen,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                minimumSize: const Size(0, 36),
-              ),
-              icon: const Icon(Icons.done_all, size: 16, color: Colors.white),
-              label: Text('Ready All ($batchName)',
-                  style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white)),
-              onPressed: () async {
-                await context.read<OrdersCubit>().readyBatch(orderIds);
-                if (context.mounted) _showResult(context);
-              },
-            ),
-        ],
-      ),
-    );
-  }
-
-  void _showResult(BuildContext context) {
-    final state = context.read<OrdersCubit>().state;
-    if (state is OrderActionError && state.orderId.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(state.message)));
-    }
   }
 }
 
@@ -632,7 +500,7 @@ class _OrderCardState extends State<_OrderCard> {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
-                'Queue #${widget.queuePosition} • Est. wait ~${(widget.queuePosition! * 2)} min',
+                'Queue #${widget.queuePosition} • Awaiting vendor review',
                 style: const TextStyle(
                   color: AppColors.attention,
                   fontWeight: FontWeight.bold,
@@ -652,6 +520,9 @@ class _OrderCardState extends State<_OrderCard> {
           ),
           const SizedBox(height: AppSpacing.sm),
 
+          for (final item in order.items.where((i) => i.note?.isNotEmpty == true))
+            Text('${item.name}: ${item.note}'),
+          TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderHistoryScreen(billId: order.id))), icon: const Icon(Icons.history), label: const Text('History')),
           // Actions
           if (order.status == OrderStatus.placed) ...[
             _TimerBar(waitedSeconds: _waitedSeconds),
@@ -663,7 +534,7 @@ class _OrderCardState extends State<_OrderCard> {
               Row(children: [
                 const Expanded(
                   child: Text(
-                    'Queued - tap FIRE to start. Starts by itself while fewer than your auto-start limit are cooking.',
+                    'Waiting for review. Open Review batches to accept or decline.',
                     style: TextStyle(fontSize: 14, color: AppColors.grey600),
                   ),
                 ),
