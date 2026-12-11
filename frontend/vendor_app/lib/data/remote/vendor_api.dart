@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/errors/app_exception.dart';
@@ -28,6 +29,10 @@ class VendorApi {
 
   final SharedPreferences _prefs;
   late final Dio _dio;
+
+  /// Lets tests answer requests without a server.
+  @visibleForTesting
+  set httpAdapter(HttpClientAdapter adapter) => _dio.httpClientAdapter = adapter;
 
   /// Called when the session cannot be refreshed any more (the vendor must log in again).
   void Function()? onSessionExpired;
@@ -71,6 +76,11 @@ class VendorApi {
       // Access tokens last 15 minutes: refresh once and repeat the call.
       if (status == 401 && !retried && !path.startsWith('/auth/') && refreshToken != null) {
         if (await refreshSession()) return _send(method, path, body: body, query: query, retried: true);
+      }
+      // Signed out on the server and nothing left to refresh with: back to login.
+      if (status == 401 && !path.startsWith('/auth/') && refreshToken == null && accessToken != null) {
+        await clearSession();
+        onSessionExpired?.call();
       }
       throw _toAppException(status, e.response?.data);
     }
