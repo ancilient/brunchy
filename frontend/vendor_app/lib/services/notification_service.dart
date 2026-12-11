@@ -50,10 +50,23 @@ class NotificationService extends ChangeNotifier {
   );
 
   void _onPushTap(Map<String, String> data) {
+    openFromPayload(data);
+    refreshInbox();
+  }
+
+  /// Opens the screen a notification points to (push tap or inbox tap).
+  /// New or waiting orders open the Orders list, where they are accepted (the order details screen has no
+  /// Accept button). Other order alerts open the details on top of the Orders list, so Back returns there
+  /// instead of closing the app.
+  static void openFromPayload(Map<String, String> data) {
+    final event = data['eventKey'] ?? '';
     final billId = data['billId'];
     final screen = data['screen'] ?? '';
-    if (billId != null && billId.isNotEmpty) {
-      appRouter.go('/order/$billId');
+    if (event == 'vendor.new_order' || event == 'vendor.order_waiting') {
+      appRouter.go('/home/orders');
+    } else if (billId != null && billId.isNotEmpty) {
+      appRouter.go('/home/orders');
+      appRouter.push('/order/$billId');
     } else if (screen == 'stock') {
       appRouter.go('/home/inventory');
     } else if (screen == 'menu') {
@@ -61,7 +74,6 @@ class NotificationService extends ChangeNotifier {
     } else {
       appRouter.go('/home/orders');
     }
-    refreshInbox();
   }
 
   List<InboxItem> items = [];

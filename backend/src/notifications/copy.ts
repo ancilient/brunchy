@@ -30,7 +30,7 @@ export const NOTIFICATION_COPY: EventCopy[] = [
     deepLink: 'order',
     variants: [
       { title: 'Order placed ✅', body: "{stall} has your order. We'll tell you when it's accepted." },
-      { title: "Got it! You're in the queue 🧾", body: "Your {item} is on its way to {stall}. We'll ping you when it's accepted." },
+      { title: "Got it! You're in the queue 🧾", body: "Your {item} order is on its way to {stall}. We'll ping you when it's accepted." },
     ],
   },
   {
@@ -268,8 +268,8 @@ export const NOTIFICATION_COPY: EventCopy[] = [
     kind: 'vendor',
     deepLink: 'bill',
     variants: [
-      { title: 'New order! 🔔', body: '#{bill_no}: {qty} {item}. Tap to accept.' },
-      { title: 'Incoming! 🔔', body: '#{bill_no}: {items_summary}. Tap to accept.' },
+      { title: 'New order! 🔔', body: '#{bill_no}: {qty} {item}. Tap to review.' },
+      { title: 'Incoming! 🔔', body: '#{bill_no}: {items_summary}. Tap to review.' },
     ],
   },
   {
