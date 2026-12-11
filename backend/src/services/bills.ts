@@ -12,6 +12,8 @@ import { insertRefund } from './payments.js';
 const MAX_CODE_ATTEMPTS = 4; // same as the vendor app
 const CODE_LOCK_MINUTES = 5;
 const UNDO_READY_SECONDS = 10; // the vendor app offers 5 seconds; a little slack for a slow network
+const OFFLINE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const OFFLINE_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 export const REJECT_REASONS = ['OUT_OF_STOCK', 'ITEM_UNAVAILABLE', 'KITCHEN_ISSUE', 'STALL_EMERGENCY', 'STALL_REJECTED'] as const;
 
@@ -101,6 +103,12 @@ export async function getVendorStall(user: AuthUser) {
       pausedUntil: iso(s.paused_until),
       avgPrepMinutes: s.avg_prep_minutes,
       updatedAt: iso(s.updated_at),
+      // Batches (shared by every phone at the stall).
+      batchSize: s.batch_size,
+      batchCloseMin: s.batch_close_min,
+      nextBatchAfter: s.next_batch_after && (s.next_batch_after as Date).getTime() > Date.now() ? iso(s.next_batch_after) : null,
+      // What this server supports. offlineHandover: handover accepts offlineAt, validates and audits it.
+      capabilities: { offlineHandover: true, batches: true, closing: true },
       // Students can only order while the canteen is switched on AND inside its hours (minus the last-order
       // margin), whatever the stall's own status is. The vendor app shows this next to "Accepting orders".
       canteen: {
@@ -168,10 +176,54 @@ const TRANSITIONS = {
 
 export type VendorStatus = keyof typeof TRANSITIONS;
 
+/**
+ * The body of a status change on a bill the caller has locked (lockBill), inside the caller's transaction: check the
+ * transition, update, refund and return stock on rejection, audit. Used for one bill (setBillStatus) and for a whole
+ * batch at once (services/batches.ts), so a batch decision is all-or-nothing.
+ */
+export async function applyBillStatus(
+  conn: PoolConnection,
+  user: AuthUser,
+  bill: Record<string, any>, // eslint-disable-line @typescript-eslint/no-explicit-any
+  input: { status: VendorStatus; reason?: string; prepMinutes?: number },
+) {
+  const rule = TRANSITIONS[input.status];
+  const billId = bill.stall_order_id as number;
+  if (!(rule.from as readonly string[]).includes(bill.status)) {
+    throw conflict('INVALID_TRANSITION', `A ${bill.status} bill cannot be marked ${input.status}`, { status: bill.status });
+  }
+  const params: unknown[] = [];
+  if (input.status === 'accepted') {
+    const stall = await one<{ avg_prep_minutes: number }>(conn, 'SELECT avg_prep_minutes FROM stalls WHERE stall_id = ?', [bill.stall_id]);
+    params.push(input.prepMinutes ?? stall?.avg_prep_minutes ?? 5);
+  }
+  if (input.status === 'rejected') {
+    if (!input.reason || !(REJECT_REASONS as readonly string[]).includes(input.reason)) {
+      throw badRequest('REASON_REQUIRED', `Give a reason: ${REJECT_REASONS.join(', ')}`);
+    }
+    params.push(input.reason);
+  }
+  await exec(conn, `UPDATE stall_orders SET status = ?, ${rule.set} WHERE stall_order_id = ?`, [input.status, ...params, billId]);
+  if (input.status === 'rejected') {
+    if (input.reason !== 'OUT_OF_STOCK') await returnStock(conn, billId);
+    await insertRefund(conn, {
+      orderId: bill.order_id,
+      billId,
+      paymentId: await successfulPaymentId(conn, bill.order_id),
+      // The stall turned it down, so the student also gets this bill's share of both fees back.
+      amount: toRupees(toPaise(bill.total) + toPaise(bill.platform_fee) + toPaise(bill.convenience_fee)),
+      reason: input.reason!,
+      requestedBy: user.id,
+    });
+  }
+  await audit(conn, actorOf(user), `bill_${input.status}`, 'stall_orders', billId, { status: bill.status }, { status: input.status, reason: input.reason });
+}
+
 /** Accept → Preparing → Ready, or Reject (with a reason; the student is refunded for that bill). */
 export async function setBillStatus(user: AuthUser, billId: number, input: { status: VendorStatus; reason?: string; prepMinutes?: number }) {
   const stallId = vendorStall(user);
-  const rule = TRANSITIONS[input.status];
+  const before = await one<{ status: string }>(pool, 'SELECT status FROM stall_orders WHERE stall_order_id = ?', [billId]);
+  const previousStatus = before?.status;
   await withTx(async (conn) => {
     const bill = await lockBill(conn, billId);
     if (bill.stall_id !== stallId) throw forbidden('WRONG_STALL', 'This bill belongs to another stall');
@@ -185,36 +237,9 @@ export async function setBillStatus(user: AuthUser, billId: number, input: { sta
       await audit(conn, actorOf(user), 'bill_undo_ready', 'stall_orders', billId, { status: 'ready' }, { status: 'preparing' });
       return;
     }
-    if (!(rule.from as readonly string[]).includes(bill.status)) {
-      throw conflict('INVALID_TRANSITION', `A ${bill.status} bill cannot be marked ${input.status}`, { status: bill.status });
-    }
-    const params: unknown[] = [];
-    if (input.status === 'accepted') {
-      const stall = await one<{ avg_prep_minutes: number }>(conn, 'SELECT avg_prep_minutes FROM stalls WHERE stall_id = ?', [stallId]);
-      params.push(input.prepMinutes ?? stall?.avg_prep_minutes ?? 5);
-    }
-    if (input.status === 'rejected') {
-      if (!input.reason || !(REJECT_REASONS as readonly string[]).includes(input.reason)) {
-        throw badRequest('REASON_REQUIRED', `Give a reason: ${REJECT_REASONS.join(', ')}`);
-      }
-      params.push(input.reason);
-    }
-    await exec(conn, `UPDATE stall_orders SET status = ?, ${rule.set} WHERE stall_order_id = ?`, [input.status, ...params, billId]);
-    if (input.status === 'rejected') {
-      if (input.reason !== 'OUT_OF_STOCK') await returnStock(conn, billId);
-      await insertRefund(conn, {
-        orderId: bill.order_id,
-        billId,
-        paymentId: await successfulPaymentId(conn, bill.order_id),
-        // The stall turned it down, so the student also gets this bill's share of both fees back.
-        amount: toRupees(toPaise(bill.total) + toPaise(bill.platform_fee) + toPaise(bill.convenience_fee)),
-        reason: input.reason!,
-        requestedBy: user.id,
-      });
-    }
-    await audit(conn, actorOf(user), `bill_${input.status}`, 'stall_orders', billId, { status: bill.status }, { status: input.status, reason: input.reason });
+    await applyBillStatus(conn, user, bill, input);
   });
-  await publishBills([billId], 'bill.updated');
+  await publishBills([billId], 'bill.updated', { previousStatusByBillId: previousStatus ? { [billId]: previousStatus } : undefined });
   const [bill] = await loadBills(pool, 'so.stall_order_id = ?', [billId]);
   const { userId: _u, ...rest } = bill;
   return { bill: rest };
@@ -224,8 +249,19 @@ export async function setBillStatus(user: AuthUser, billId: number, input: { sta
  * Counter handover with the student's 3-digit code (OTP workflow guide).
  * The bill row is locked, so two simultaneous handovers cannot both succeed; the code works once.
  */
-export async function handover(user: AuthUser, billId: number, code: string) {
+export async function handover(user: AuthUser, billId: number, code: string, offlineAt?: string) {
   const stallId = vendorStall(user);
+  // A handover the phone recorded while offline is reconciled with its original time: not in the future (a few minutes
+  // of clock difference allowed) and not older than 24 hours.
+  let offline: Date | null = null;
+  if (offlineAt) {
+    // Whole seconds (DATETIME would round the milliseconds, possibly into the next second).
+    offline = new Date(Math.floor(new Date(offlineAt).getTime() / 1000) * 1000);
+    const age = Date.now() - offline.getTime();
+    if (Number.isNaN(age) || age < -OFFLINE_CLOCK_SKEW_MS || age > OFFLINE_MAX_AGE_MS) {
+      throw badRequest('OFFLINE_TIME_INVALID', 'The offline handover time must be within the last 24 hours.', { offlineAt });
+    }
+  }
   const result = await withTx(async (conn) => {
     const bill = await lockBill(conn, billId);
     if (bill.stall_id !== stallId) return { error: forbidden('WRONG_STALL', 'This bill belongs to another stall') };
@@ -253,22 +289,97 @@ export async function handover(user: AuthUser, billId: number, code: string) {
         [locked ? 0 : attempts, billId],
       );
       await audit(conn, actorOf(user), 'handover_wrong_code', 'stall_orders', billId, undefined, { attempts });
+      const wrongAttempts = locked ? MAX_CODE_ATTEMPTS : attempts;
       // Committed first, then reported, so the attempt counts even though the request "fails".
       return {
         error: locked
           ? new AppError(423, 'CODE_LOCKED', 'Too many wrong codes. Try again in a few minutes.')
           : badRequest('CODE_WRONG', 'That code does not match this bill', { attemptsLeft: MAX_CODE_ATTEMPTS - attempts }),
+        wrongAttempts,
       };
     }
     await exec(
       conn,
-      "UPDATE stall_orders SET status = 'collected', collected_at = UTC_TIMESTAMP(), collected_by = ?, code_attempts = 0 WHERE stall_order_id = ? AND status = 'ready'",
-      [user.id, billId],
+      `UPDATE stall_orders SET status = 'collected', collected_at = UTC_TIMESTAMP(), collected_offline_at = ?, collected_by = ?, code_attempts = 0
+        WHERE stall_order_id = ? AND status = 'ready'`,
+      [offline, user.id, billId],
     );
-    await audit(conn, actorOf(user), 'handover', 'stall_orders', billId, { status: 'ready' }, { status: 'collected' });
+    if (offline) {
+      await audit(conn, actorOf(user), 'handover_offline', 'stall_orders', billId, { status: 'ready' }, { status: 'collected', offlineAt: offline.toISOString() });
+    } else {
+      await audit(conn, actorOf(user), 'handover', 'stall_orders', billId, { status: 'ready' }, { status: 'collected' });
+    }
     return { error: null };
   });
-  if (result.error) throw result.error;
+  if (result.error) {
+    if ('wrongAttempts' in result && result.wrongAttempts === 3) {
+      const [bill] = await loadBills(pool, 'so.stall_order_id = ?', [billId]);
+      if (bill) {
+        const { onWrongPickupCode } = await import('../notifications/notify.js');
+        await onWrongPickupCode(bill, 3);
+      }
+    }
+    throw result.error;
+  }
+  await publishBills([billId], 'bill.updated', { previousStatusByBillId: { [billId]: 'ready' } });
+  const [bill] = await loadBills(pool, 'so.stall_order_id = ?', [billId]);
+  const { userId: _u, ...rest } = bill;
+  return { bill: rest };
+}
+
+/** GET /vendor/bills/:id/history: every recorded change of the bill (who, what, when), oldest first. */
+export async function billHistory(user: AuthUser, billId: number, permissions: { correctOrders: boolean }) {
+  const stallId = vendorStall(user);
+  const bill = await one<{ stall_id: number }>(pool, 'SELECT stall_id FROM stall_orders WHERE stall_order_id = ?', [billId]);
+  if (!bill) throw notFound('BILL_NOT_FOUND', 'Bill not found');
+  if (bill.stall_id !== stallId) throw forbidden('WRONG_STALL', 'This bill belongs to another stall');
+  const list = await rows(
+    pool,
+    `SELECT a.action, a.role, a.actor_user_id, u.name, a.old_value, a.new_value, a.created_at
+       FROM audit_log a LEFT JOIN users u ON u.user_id = a.actor_user_id
+      WHERE a.table_name = 'stall_orders' AND a.record_id = ? ORDER BY a.audit_id`,
+    [billId],
+  );
+  const json = (v: unknown) => (typeof v === 'string' ? JSON.parse(v) : (v ?? null));
+  return {
+    history: list.map((a) => ({
+      action: a.action,
+      role: a.role,
+      actorUserId: a.actor_user_id == null ? null : String(a.actor_user_id),
+      name: a.name ?? (a.role === 'system' ? 'System' : null),
+      oldValue: json(a.old_value),
+      newValue: json(a.new_value),
+      createdAt: iso(a.created_at),
+    })),
+    permissions,
+  };
+}
+
+/**
+ * Manual correction when the counter device failed: an accepted, preparing or ready bill is marked collected after the
+ * student's code is checked. Needs the correctOrders permission (checked by the route). Audited with the reason and the
+ * previous status. Never for a collected, cancelled, rejected, refunded or expired bill.
+ */
+export async function manualCollect(user: AuthUser, billId: number, input: { code: string; reason: string }) {
+  const stallId = vendorStall(user);
+  await withTx(async (conn) => {
+    const bill = await lockBill(conn, billId);
+    if (bill.stall_id !== stallId) throw forbidden('WRONG_STALL', 'This bill belongs to another stall');
+    if (bill.status === 'collected') {
+      throw conflict('ALREADY_COLLECTED', 'This bill was already collected', { collectedAt: iso(bill.collected_at), collectedBy: String(bill.collected_by) });
+    }
+    if (!['accepted', 'preparing', 'ready'].includes(bill.status)) {
+      throw conflict('BILL_NOT_ACTIVE', `This bill is ${bill.status}`, { status: bill.status });
+    }
+    if (bill.pickup_code !== input.code) throw badRequest('CODE_WRONG', 'That code does not match this bill');
+    await exec(
+      conn,
+      `UPDATE stall_orders SET status = 'collected', accepted_at = COALESCE(accepted_at, UTC_TIMESTAMP()), ready_at = COALESCE(ready_at, UTC_TIMESTAMP()),
+              collected_at = UTC_TIMESTAMP(), collected_by = ?, code_attempts = 0 WHERE stall_order_id = ?`,
+      [user.id, billId],
+    );
+    await audit(conn, actorOf(user), 'manual_correction', 'stall_orders', billId, { status: bill.status }, { status: 'collected', reason: input.reason });
+  });
   await publishBills([billId], 'bill.updated');
   const [bill] = await loadBills(pool, 'so.stall_order_id = ?', [billId]);
   const { userId: _u, ...rest } = bill;
@@ -278,10 +389,12 @@ export async function handover(user: AuthUser, billId: number, code: string) {
 /** Two-tap stock changes: set today's quantity, or switch the item on/off. */
 export async function updateProduct(user: AuthUser, productId: number, input: { stockQuantity?: number; isActive?: boolean }) {
   const stallId = vendorStall(user);
+  let prevStock: number | undefined;
   const canteenId = await withTx(async (conn) => {
     const p = await one(conn, 'SELECT p.*, s.canteen_id FROM products p JOIN stalls s ON s.stall_id = p.stall_id WHERE p.product_id = ? FOR UPDATE', [productId]);
     if (!p) throw notFound('PRODUCT_NOT_FOUND', 'Item not found');
     if (p.stall_id !== stallId) throw forbidden('WRONG_STALL', 'This item belongs to another stall');
+    prevStock = Number(p.stock_quantity);
     await exec(conn, 'UPDATE products SET stock_quantity = COALESCE(?, stock_quantity), is_active = COALESCE(?, is_active) WHERE product_id = ?', [
       input.stockQuantity ?? null,
       input.isActive ?? null,
@@ -292,6 +405,10 @@ export async function updateProduct(user: AuthUser, productId: number, input: { 
   });
   await bustMenuCache([canteenId]);
   const p = await one(pool, 'SELECT * FROM products WHERE product_id = ?', [productId]);
+  if (input.stockQuantity !== undefined) {
+    const { onStockChange } = await import('../notifications/notify.js');
+    await onStockChange(user.id, stallId, p!.product_name as string, Number(p!.stock_quantity), prevStock);
+  }
   return { product: { id: String(p!.product_id), name: p!.product_name, stockQuantity: p!.stock_quantity, isActive: Boolean(p!.is_active), price: p!.price } };
 }
 
@@ -362,8 +479,21 @@ export async function setStallStatus(
     return { canteenId: s!.canteen_id as number, refundedBillIds: refunded, preparingBillIds: preparing };
   });
   await bustMenuCache([canteenId]);
-  if (refundedBillIds.length) await publishBills(refundedBillIds, 'bill.updated');
-  const s = await one(pool, 'SELECT * FROM stalls WHERE stall_id = ?', [stallId]);
+  if (refundedBillIds.length) await publishBills(refundedBillIds, 'bill.updated', { previousStatusByBillId: Object.fromEntries(refundedBillIds.map((id) => [id, 'new'])) });
+  const s = await one(
+    pool,
+    `SELECT s.*, c.closing_time FROM stalls s JOIN canteens c ON c.canteen_id = s.canteen_id WHERE s.stall_id = ?`,
+    [stallId],
+  );
+  if (input.action === 'close' || input.action === 'emergency') {
+    const { onStallClosedForStudents } = await import('../notifications/notify.js');
+    const closeTime = String(s!.closing_time).slice(0, 5);
+    await onStallClosedForStudents(stallId, s!.stall_name as string, closeTime);
+  }
+  if (input.action === 'pause') {
+    const { scheduleStallPausedCheck } = await import('../notifications/jobs.js');
+    await scheduleStallPausedCheck(stallId, canteenId, s!.stall_name as string);
+  }
   return {
     stall: { id: String(stallId), name: s!.stall_name, status: effectiveStallStatus(s as never), pausedUntil: iso(s!.paused_until) },
     refundedBillIds: refundedBillIds.map(String),
@@ -375,8 +505,10 @@ export async function setStallStatus(
 
 /** The student cancels one bill before the kitchen starts it. That bill is refunded; its food goes back on sale. */
 export async function cancelBillByStudent(user: AuthUser, billId: number) {
+  let previousStatus = '';
   const canteenId = await withTx(async (conn) => {
     const bill = await lockBill(conn, billId);
+    previousStatus = bill.status as string;
     if (bill.user_id !== user.id) throw notFound('BILL_NOT_FOUND', 'Bill not found');
     if (!['new', 'accepted'].includes(bill.status)) {
       throw conflict('CANNOT_CANCEL', 'This bill can only be cancelled before the kitchen starts preparing it', { status: bill.status });
@@ -397,7 +529,7 @@ export async function cancelBillByStudent(user: AuthUser, billId: number) {
     return bill.canteen_id as number;
   });
   await bustMenuCache([canteenId]);
-  await publishBills([billId], 'bill.updated');
+  await publishBills([billId], 'bill.updated', { previousStatusByBillId: previousStatus ? { [billId]: previousStatus } : undefined });
   const [bill] = await loadBills(pool, 'so.stall_order_id = ?', [billId]);
   const { userId: _u, ...rest } = bill;
   return { bill: rest };

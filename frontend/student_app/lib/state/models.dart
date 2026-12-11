@@ -250,22 +250,76 @@ class Order {
 }
 
 class UserProfile {
-  UserProfile({required this.userId, required this.name, required this.phone, required this.registerNo, required this.isLoggedIn});
+  UserProfile({
+    required this.userId,
+    required this.name,
+    required this.phone,
+    required this.registerNo,
+    required this.isLoggedIn,
+    this.promoNotificationsEnabled = true,
+  });
   final int userId;
   final String name;
   final String phone;
   final String registerNo;
   final bool isLoggedIn;
+  final bool promoNotificationsEnabled;
 
-  UserProfile copyWith({bool? isLoggedIn}) =>
-      UserProfile(userId: userId, name: name, phone: phone, registerNo: registerNo, isLoggedIn: isLoggedIn ?? this.isLoggedIn);
-  Map<String, dynamic> toJson() => {'user_id': userId, 'name': name, 'phone': phone, 'register_no': registerNo, 'is_logged_in': isLoggedIn};
+  UserProfile copyWith({bool? isLoggedIn, bool? promoNotificationsEnabled}) => UserProfile(
+        userId: userId,
+        name: name,
+        phone: phone,
+        registerNo: registerNo,
+        isLoggedIn: isLoggedIn ?? this.isLoggedIn,
+        promoNotificationsEnabled: promoNotificationsEnabled ?? this.promoNotificationsEnabled,
+      );
+  Map<String, dynamic> toJson() => {
+        'user_id': userId,
+        'name': name,
+        'phone': phone,
+        'register_no': registerNo,
+        'is_logged_in': isLoggedIn,
+        'promo_notifications_enabled': promoNotificationsEnabled,
+      };
   factory UserProfile.fromJson(Map<String, dynamic> j) => UserProfile(
         userId: j['user_id'] as int,
         name: j['name'] as String,
         phone: j['phone'] as String,
         registerNo: (j['register_no'] as String?) ?? '',
         isLoggedIn: (j['is_logged_in'] as bool?) ?? false,
+        promoNotificationsEnabled: (j['promo_notifications_enabled'] as bool?) ?? true,
+      );
+}
+
+class AppNotification {
+  AppNotification({
+    required this.id,
+    required this.eventKey,
+    required this.title,
+    required this.body,
+    required this.deepLink,
+    required this.payload,
+    required this.createdAt,
+    this.readAt,
+  });
+  final String id;
+  final String eventKey;
+  final String title;
+  final String body;
+  final String deepLink;
+  final Map<String, dynamic> payload;
+  final DateTime createdAt;
+  final DateTime? readAt;
+
+  factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
+        id: j['id'] as String,
+        eventKey: j['eventKey'] as String,
+        title: j['title'] as String,
+        body: j['body'] as String,
+        deepLink: j['deepLink'] as String,
+        payload: (j['payload'] as Map<String, dynamic>?) ?? const {},
+        createdAt: DateTime.parse(j['createdAt'] as String),
+        readAt: j['readAt'] == null ? null : DateTime.parse(j['readAt'] as String),
       );
 }
 

@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../state/models.dart';
 import '../ui/icons.dart';
 import '../ui/motion.dart';
+import '../ui/playful.dart';
 import '../ui/states.dart';
 import '../ui/theme.dart';
 
@@ -62,11 +63,12 @@ class OrdersPage extends StatelessWidget {
             else if (bills.isEmpty)
               FriendlyEmpty(
                 icon: 'FileText',
+                art: const PlayfulArt(ArtKind.plate),
                 title: 'No orders yet',
-                line: 'Order from the canteen and your 3-digit pickup code will show up right here.',
+                line: 'Your plate is waiting. Order from the canteen and your 3-digit pickup code shows up right here.',
                 buttonLabel: 'Explore Menu',
                 onButton: onBackToMenu,
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               )
             else
               for (final b in bills) Padding(padding: const EdgeInsets.only(bottom: 16), child: _BillCard(bill: b)),
@@ -186,7 +188,11 @@ class _LiveCountdownState extends State<_LiveCountdown> {
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            txt(widget.ready ? 'Ready to collect' : 'Cooking your order', 14, w: w7, color: C.espresso),
+            Row(children: [
+              Expanded(child: txt(widget.ready ? 'Ready to collect' : 'Cooking your order', 14, w: w7, color: C.espresso)),
+              // A dosa flipping on the tawa: flips faster as pickup gets close.
+              if (!widget.ready) DosaTawa(urgency: frac, size: 44),
+            ]),
             const SizedBox(height: 3),
             txt(
               widget.ready
@@ -640,6 +646,25 @@ class ProfilePage extends StatelessWidget {
                         ),
                       ]),
                     ),
+              ]),
+            ),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: card(),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                txt('Notifications', 14, w: w7, font: F.display),
+                const SizedBox(height: 8),
+                txt('Order updates are always on. You can turn off offers and lunch nudges.', 11, color: C.slate500),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(child: txt('Offers & nudges', 12, w: w6, color: C.slate700)),
+                  Switch.adaptive(
+                    value: u.promoNotificationsEnabled,
+                    activeColor: C.brand,
+                    onChanged: (v) => s.setPromoNotifications(v),
+                  ),
+                ]),
               ]),
             ),
             const SizedBox(height: 20),

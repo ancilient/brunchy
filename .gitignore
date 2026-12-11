@@ -4,6 +4,8 @@
 !.env.example
 backend/env.text
 env.text
+backend/firebase-service-account.json
+**/brunchy-c3add-firebase-adminsdk*.json
 
 # ---- Build outputs and installers ----
 build/
@@ -36,11 +38,15 @@ docs/client-reference/*
 deploy/admin/*
 !deploy/admin/.gitkeep
 
+# ---- Photos uploaded to the staging server (deploy/staging-uploads) ----
+deploy/staging-uploads/
+
 # ---- Food photos uploaded on the server (deploy/uploads) ----
 deploy/uploads/*
 !deploy/uploads/.gitkeep
+notifications/backend/node_modules
 
-.projectmem/events.jsonl
-.projectmem/watch.pid
-.projectmem/watch.log
-.projectmem/structure.json
+# ---- Local coding-tool data (per machine, never committed) ----
+.projectmem/
+.codegraph/
+

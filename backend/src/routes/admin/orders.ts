@@ -208,6 +208,7 @@ ordersRouter.get('/admin/bills/:id', need('orders'), async (req, res) => {
       qtyRequested: i.qty_requested,
       quantity: i.quantity,
       status: i.item_status === 'active' ? 'ok' : 'unavailable',
+      note: i.note ?? null,
     })),
     order: {
       id: order!.order_id,

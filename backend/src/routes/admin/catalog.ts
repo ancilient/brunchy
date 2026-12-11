@@ -55,6 +55,8 @@ export const toStall = (s: Row) => ({
   pausedUntil: effectiveStallStatus(s as never) === 'paused' ? iso(s.paused_until) : null,
   pausedAt: effectiveStallStatus(s as never) === 'paused' ? iso(s.paused_at) : null,
   photoUrl: s.photo_url,
+  batchSize: s.batch_size,
+  batchCloseMin: s.batch_close_min,
 });
 
 const PENDING_KEYS = ['name', 'description', 'category', 'price', 'veg', 'tags', 'imageUrl'] as const;
@@ -249,6 +251,9 @@ const stallFields = z.object({
   colour: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#c2410c'),
   icon: z.string().trim().max(40).default('store'),
   photoUrl: z.string().url().nullable().optional(),
+  // Vendor batches (defaults the vendor can change in the app).
+  batchSize: z.number().int().min(1).max(100).optional(),
+  batchCloseMin: z.number().int().min(1).max(30).optional(),
 });
 
 function stallColumns(b: Partial<z.infer<typeof stallFields>>) {
@@ -262,6 +267,8 @@ function stallColumns(b: Partial<z.infer<typeof stallFields>>) {
     colour: ['accent_color', b.colour],
     icon: ['icon_name', b.icon],
     photoUrl: ['photo_url', b.photoUrl],
+    batchSize: ['batch_size', b.batchSize],
+    batchCloseMin: ['batch_close_min', b.batchCloseMin],
   };
   return Object.entries(map).filter(([k]) => (b as Row)[k] !== undefined).map(([, v]) => v);
 }
@@ -374,6 +381,19 @@ catalogRouter.patch('/admin/stalls/:id/status', need('content', 'edit'), async (
   await bustMenuCache([s.canteen_id]);
   if (refunded.length) await publishBills(refunded, 'bill.updated');
   res.json(toStall(await loadStall(id)));
+});
+
+/** Reopens a day a vendor closed (deletes its stored statement); the vendor can then close it again. Admins only. */
+catalogRouter.post('/admin/stalls/:id/reopen-day', need('content', 'edit'), adminOnly, async (req, res) => {
+  const id = idOf(req.params.id, 'stall');
+  const { date, reason } = z.object({ date: zDate, reason: z.string().trim().min(3).max(200) }).parse(req.body ?? {});
+  await loadStall(id);
+  await withTx(async (conn) => {
+    const r = await exec(conn, 'DELETE FROM day_closings WHERE stall_id = ? AND close_date = ?', [id, date]);
+    if (!r.affectedRows) throw notFound('not_found', 'That day is not closed.');
+    await audit(conn, actor(panelOf(req)), 'admin_day_reopen', 'stalls', id, { date, closed: true }, { date, closed: false, reason });
+  });
+  res.json({ ok: true });
 });
 
 // ---------------------------------------------------------------- products (PDF 8)

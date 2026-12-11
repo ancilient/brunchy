@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../state/models.dart';
 import '../ui/icons.dart';
 import '../ui/motion.dart';
+import '../ui/playful.dart';
 import '../ui/states.dart';
 import '../ui/theme.dart';
 
@@ -128,7 +129,11 @@ class _StudentHomeState extends State<StudentHome> {
     // The open station may belong to another canteen after switching: fall back to the overview.
     final openStall = stalls.where((st) => st.id == _openStall).firstOrNull;
 
-    return SingleChildScrollView(
+    // Pull down for fresh menu: a davara fills with filter coffee, then the tumbler pours while it reloads.
+    return CoffeeRefresh(
+      onRefresh: () => s.refreshMenu(),
+      child: SingleChildScrollView(
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 170), // clears the cart bar and the dock
       child: Center(
         child: ConstrainedBox(
@@ -139,6 +144,8 @@ class _StudentHomeState extends State<StudentHome> {
             if (_service != 0)
               _comingSoon()
             else ...[
+            GreetingHeader(name: s.currentUser.name),
+            const SizedBox(height: 16),
             _statusRow(current, canteenOpen),
             const SizedBox(height: 14),
             // Offline / closed notices slide in above the content instead of leaving the student guessing.
@@ -151,10 +158,11 @@ class _StudentHomeState extends State<StudentHome> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: SoftBanner(
+                      art: const PlayfulArt(ArtKind.offline, width: 76),
                       icon: 'AlertCircle',
                       tone: C.slate600,
                       title: "You're offline",
-                      line: s.menuFromServer ? 'Showing the last menu we saved. Prices and stock may have changed.' : 'Connect to the internet to see the live menu.',
+                      line: s.menuFromServer ? 'The chai went cold and the wifi is asleep. Showing the last menu we saved, prices may have changed.' : 'The chai went cold and the wifi is asleep. Connect to the internet to see the live menu.',
                       actionLabel: s.menuRefreshing ? 'Trying…' : 'Retry',
                       onAction: s.menuRefreshing ? null : () => s.refreshMenu(),
                     ),
@@ -163,6 +171,7 @@ class _StudentHomeState extends State<StudentHome> {
                   const Padding(
                     padding: EdgeInsets.only(bottom: 12),
                     child: SoftBanner(
+                      art: PlayfulArt(ArtKind.closed, width: 76),
                       icon: 'Clock',
                       tone: C.amber600,
                       title: 'The canteen is closed right now',
@@ -203,6 +212,7 @@ class _StudentHomeState extends State<StudentHome> {
             ],
           ]),
         ),
+      ),
       ),
     );
   }
@@ -411,22 +421,22 @@ class _StudentHomeState extends State<StudentHome> {
   }
 
   Widget _emptyState(String? query) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: _softShadow),
-      child: Column(children: [
-        Container(
-          width: 64, height: 64,
-          decoration: BoxDecoration(color: C.cream, shape: BoxShape.circle),
-          alignment: Alignment.center,
-          child: const LIcon('Search', size: 26, color: C.amber600),
-        ),
-        const SizedBox(height: 12),
-        txt(query == null ? 'Nothing on the menu yet' : 'No dishes match "$query"', 14, w: w7, font: F.display, align: TextAlign.center),
-        const SizedBox(height: 4),
-        txt(query == null ? 'Check back a little later, stalls are still setting up.' : 'Try another name, like "chai" or "burger".', 12, color: C.slate500, align: TextAlign.center),
-      ]),
-    );
+    return query == null
+        ? const FriendlyEmpty(
+            icon: 'UtensilsCrossed',
+            art: PlayfulArt(ArtKind.plate),
+            title: 'Nothing on the menu yet',
+            line: 'Check back a little later, the stalls are still setting up.',
+          )
+        : FriendlyEmpty(
+            icon: 'Search',
+            art: const PlayfulArt(ArtKind.search),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            title: 'No dishes match "$query"',
+            line: 'We searched every stall and only found this one idli. Try another name, like "chai" or "burger".',
+            buttonLabel: 'Clear search',
+            onButton: () => _search.clear(),
+          );
   }
 
   // ---------------- station deck ----------------
@@ -728,7 +738,11 @@ class _StudentHomeState extends State<StudentHome> {
         Opacity(
           opacity: soldOut ? 0.5 : 1,
           // The server photo when one is set (catalog item:photo), else the bundled food photo, else the emoji.
-          child: foodImage(p.name, url: p.imageUrl, size: 48, radius: 14),
+          child: Stack(clipBehavior: Clip.none, children: [
+            foodImage(p.name, url: p.imageUrl, size: 48, radius: 14),
+            // Soft steam rises over dishes that are served hot.
+            if (!soldOut && isHotDish(p.name)) const Positioned(left: 9, top: -10, child: Steam(width: 30, height: 26)),
+          ]),
         ),
         const SizedBox(width: 9),
         Expanded(
@@ -765,9 +779,8 @@ class _StudentHomeState extends State<StudentHome> {
                   key: const ValueKey('stepper'),
                   padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(color: C.orange50, borderRadius: BorderRadius.circular(10)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    _miniBtn('Minus', Colors.white, C.brand, () => s.updateCartQuantity(p.id, -1)),
-                    SizedBox(width: 20, child: Center(child: RollingNumber(line.quantity, style: ts(12, w: w8, font: F.mono, color: C.slate900)))),
+                  // Stacked (+ / qty / −) so it stays as narrow as the + button: the dish name and stock tag keep their room.
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
                     _miniBtn('Plus', C.brand, Colors.white, () {
                       if (line!.quantity >= p.stock) {
                         showAlert(context, 'Only ${p.stock} available in stock.');
@@ -775,6 +788,8 @@ class _StudentHomeState extends State<StudentHome> {
                         s.updateCartQuantity(p.id, 1);
                       }
                     }),
+                    SizedBox(height: 18, width: 24, child: Center(child: RollingNumber(line.quantity, style: ts(12, w: w8, font: F.mono, color: C.slate900)))),
+                    _miniBtn('Minus', Colors.white, C.brand, () => s.updateCartQuantity(p.id, -1)),
                   ]),
                 )
               : soldOut
@@ -995,10 +1010,10 @@ class _FadeSlideInState extends State<_FadeSlideIn> with SingleTickerProviderSta
 
 /// A status dot with a soft ring that keeps pulsing outwards (only while [pulse]).
 class _PulseDot extends StatefulWidget {
-  const _PulseDot({required this.color, required this.pulse, this.size = 8});
+  const _PulseDot({required this.color, required this.pulse});
   final Color color;
   final bool pulse;
-  final double size;
+  static const double size = 8;
   @override
   State<_PulseDot> createState() => _PulseDotState();
 }
@@ -1027,7 +1042,7 @@ class _PulseDotState extends State<_PulseDot> with SingleTickerProviderStateMixi
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.size;
+    final s = _PulseDot.size;
     return SizedBox(
       width: s, height: s,
       child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [

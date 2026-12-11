@@ -177,6 +177,8 @@ const vendorPerms = z.object({
   changePrices: z.boolean(),
   uploadPhotos: z.boolean(),
   viewEarnings: z.boolean(),
+  // Optional: the panel's form does not show it yet; a saved value is kept when it is left out.
+  correctOrders: z.boolean().optional(),
 });
 const reason = z.string().trim().min(1, 'Give a reason').max(255);
 
@@ -226,7 +228,7 @@ peopleRouter.patch('/admin/users/:id', async (req, res) => {
       if (b.status !== 'active') await endSessions(conn, id);
     } else if ('permissions' in b) {
       if (u.role !== 'vendor') throw invalid('Only vendor accounts have these permissions.');
-      await exec(conn, 'UPDATE users SET permissions = ? WHERE user_id = ?', [JSON.stringify(b.permissions), id]);
+      await exec(conn, 'UPDATE users SET permissions = ? WHERE user_id = ?', [JSON.stringify({ ...vendorPermissions(u.permissions), ...b.permissions }), id]);
     } else if ('canteenId' in b) {
       if (u.role !== 'vendor') throw invalid('Only vendor accounts are linked to a canteen or stall.');
       assertCanteen(p, b.canteenId);

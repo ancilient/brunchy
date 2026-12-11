@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../data/models/vendor.dart';
 import '../../data/models/canteen.dart';
@@ -5,6 +7,8 @@ import '../../data/repositories/auth_repository.dart';
 import '../../services/local_storage_service.dart';
 import '../../core/errors/app_exception.dart';
 import '../../data/remote/google_auth.dart';
+import '../../injection_container.dart';
+import '../../services/notification_service.dart';
 import 'auth_state.dart';
 
 class AuthCubit extends Cubit<AuthState> {
@@ -28,6 +32,10 @@ class AuthCubit extends Cubit<AuthState> {
       final result = await signIn();
       await _authRepository.saveVendorLocally(result.vendor, result.token);
       await _storage.saveStallInfo(result.stallId, result.stallName);
+      if (!kUseMock) {
+        unawaited(sl<NotificationService>().initPush());
+        unawaited(sl<NotificationService>().refreshInbox());
+      }
       emit(AuthSuccess(result.vendor));
     } on GoogleAuthCancelled {
       emit(const AuthInitial()); // the vendor closed Google's account picker
@@ -62,6 +70,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> logout() async {
+    if (!kUseMock) await sl<NotificationService>().unregister();
     await _storage.clearAll();
     emit(const AuthInitial());
   }

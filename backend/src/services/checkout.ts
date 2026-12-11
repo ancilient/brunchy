@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { IST_TODAY, exec, isDuplicateKey, one, pool, rows, withTx } from '../db/pool.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../errors.js';
 import { scheduleHoldExpiry } from '../jobs/holdExpiry.js';
+import { schedulePaymentPending } from '../notifications/jobs.js';
 import { gateway } from '../payments/gateway.js';
 import { canteenTakesOrders, effectiveStallStatus, toPaise, toRupees } from '../util.js';
 import { audit } from './audit.js';
@@ -15,7 +16,11 @@ import { getSettings } from './settings.js';
 export interface CartLine {
   productId: number;
   qty: number;
+  /** Kitchen note for this item ("less spicy"), at most 200 characters. */
+  note?: string;
 }
+
+const NOTE_MAX = 200;
 
 export interface Shortage {
   productId: string;
@@ -42,10 +47,22 @@ interface LockedProduct {
 }
 
 /** Adds up repeated products so each product appears once. */
+/**
+ * Adds up repeated products so each product appears once. Their kitchen notes are kept, joined with "; " (different
+ * notes on two lines of the same product both reach the kitchen), within the 200-character limit.
+ */
 function mergeLines(items: CartLine[]) {
-  const map = new Map<number, number>();
-  for (const { productId, qty } of items) map.set(productId, (map.get(productId) ?? 0) + qty);
-  return [...map.entries()].map(([productId, qty]) => ({ productId, qty })).sort((a, b) => a.productId - b.productId);
+  const map = new Map<number, { qty: number; notes: string[] }>();
+  for (const { productId, qty, note } of items) {
+    const line = map.get(productId) ?? { qty: 0, notes: [] };
+    line.qty += qty;
+    const n = note?.trim();
+    if (n && !line.notes.includes(n)) line.notes.push(n);
+    map.set(productId, line);
+  }
+  return [...map.entries()]
+    .map(([productId, l]) => ({ productId, qty: l.qty, note: l.notes.length ? l.notes.join('; ').slice(0, NOTE_MAX) : null }))
+    .sort((a, b) => a.productId - b.productId);
 }
 
 /** Recomputes every bill and the order header from their items (all money on the server, in paise). */
@@ -203,9 +220,9 @@ export async function checkout(userId: number, input: { canteenId: number; items
         for (const t of taken.filter((x) => x.p.stall_id === stallId)) {
           const item = await exec(
             conn,
-            `INSERT INTO order_items (stall_order_id, product_id, product_name, price, gst_rate, qty_requested, quantity)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [bill.insertId, t.p.product_id, t.p.product_name, t.p.price, t.p.gst_rate, t.line.qty, t.take],
+            `INSERT INTO order_items (stall_order_id, product_id, product_name, price, gst_rate, qty_requested, quantity, note)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [bill.insertId, t.p.product_id, t.p.product_name, t.p.price, t.p.gst_rate, t.line.qty, t.take, t.line.note],
           );
           if (t.take > 0) {
             await exec(
@@ -236,6 +253,8 @@ export async function checkout(userId: number, input: { canteenId: number; items
   await bustMenuCache([input.canteenId]);
   const created = await one<{ payment_expires_at: Date }>(pool, 'SELECT payment_expires_at FROM orders WHERE order_id = ?', [orderId]);
   await scheduleHoldExpiry(orderId, created!.payment_expires_at);
+  const orderHdr = await one<{ user_id: number }>(pool, 'SELECT user_id FROM orders WHERE order_id = ?', [orderId]);
+  if (orderHdr) await schedulePaymentPending(orderId, orderHdr.user_id, created!.payment_expires_at);
   const shortages = await shortagesOf(orderId);
   if (!shortages.length) await ensurePaymentOrder(orderId);
   return describeCheckout(orderId);

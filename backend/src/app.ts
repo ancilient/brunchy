@@ -11,7 +11,9 @@ import { canteensRouter } from './routes/canteens.js';
 import { checkoutRouter } from './routes/checkout.js';
 import { ordersRouter } from './routes/orders.js';
 import { paymentsRouter } from './routes/payments.js';
+import { notificationsRouter } from './notifications/routes.js';
 import { vendorRouter } from './routes/vendor.js';
+import { managerRouter } from './routes/manager.js';
 
 export function createApp() {
   const app = express();
@@ -39,7 +41,7 @@ export function createApp() {
   // Photos uploaded from the admin panel. In production Caddy serves this folder; locally the API does.
   if (!isProduction) app.use('/uploads', express.static(path.resolve(config.UPLOADS_DIR), { maxAge: '1d' }));
 
-  app.use('/api/v1', authRouter, canteensRouter, checkoutRouter, ordersRouter, vendorRouter, adminRouter);
+  app.use('/api/v1', authRouter, canteensRouter, checkoutRouter, ordersRouter, vendorRouter, notificationsRouter, managerRouter, adminRouter);
 
   app.use((_req, _res) => {
     throw notFound('NOT_FOUND', 'No such endpoint');

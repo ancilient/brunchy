@@ -37,4 +37,6 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      # The production build (tsconfig.build.json, src/ only, as in backend/Dockerfile) must compile too.
+      - run: npm run build
       - run: npm test

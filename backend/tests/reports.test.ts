@@ -22,7 +22,7 @@ describe('vendor dashboard and sold-today figures come from real bills', () => {
     expect(r.body.peakHours).toHaveLength(24);
   });
 
-  it('counts a bill once the stall takes it on, with the stall amount (not the platform fee)', async () => {
+  it('counts a bill as a sale only once it is collected, with the stall amount (not the platform fee)', async () => {
     const order = await placePaidOrder(client, studentToken(), [{ productId: '102', qty: 2 }]);
     const bill = order.bills[0];
     // Paid but not accepted yet: not a sale on the dashboard, but the stock is already sold.
@@ -31,16 +31,23 @@ describe('vendor dashboard and sold-today figures come from real bills', () => {
     const products = await client.get('/vendor/products', burger());
     expect(products.body.products.find((p: { id: string }) => p.id === '102').soldToday).toBe(2);
 
+    // Accepted and ready: in the kitchen / waiting for pickup, still not a sale (client rule).
     await client.patch(`/vendor/bills/${bill.id}/status`, { status: 'accepted' }, burger());
     await client.patch(`/vendor/bills/${bill.id}/status`, { status: 'ready' }, burger());
+    const ready = await client.get('/vendor/reports/dashboard?period=today', burger());
+    expect(ready.body).toMatchObject({ orderCount: 0, totalRevenue: 0, inProgress: { orders: 1, value: bill.total } });
+    expect(ready.body.topItems).toEqual([]);
+
+    await client.post(`/vendor/bills/${bill.id}/handover`, { code: bill.pickupCode }, burger());
     const r = await client.get('/vendor/reports/dashboard?period=today', burger());
+    expect(r.body.inProgress).toEqual({ orders: 0, value: 0 });
     expect(r.body.orderCount).toBe(1);
     expect(r.body.totalRevenue).toBe(bill.total);
     expect(r.body.avgOrderValue).toBe(bill.total);
     expect(r.body.revenueChangeIsNew).toBe(true);
     expect(r.body.topItems[0]).toMatchObject({ qty: 2, orderCount: 1, revenue: bill.total });
     expect(r.body.chartData.reduce((s: number, p: { orders: number }) => s + p.orders, 0)).toBe(1);
-    expect(r.body.statusSplit).toMatchObject({ accepted: 1, collected: 0 });
+    expect(r.body.statusSplit).toMatchObject({ accepted: 0, collected: 1 });
   });
 
   it('a cancelled bill is not a sale and its items are not "sold today"', async () => {

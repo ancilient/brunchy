@@ -1,4 +1,5 @@
 // Brunchy: Flutter version of the React app (App.tsx). Same screens, flow, colours and demo behaviour.
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -10,6 +11,9 @@ import 'screens/home.dart';
 import 'screens/login_choose.dart';
 import 'screens/modals.dart';
 import 'screens/orders_profile.dart';
+import 'notifications/inbox_sheet.dart';
+import 'notifications/notification_tap.dart';
+import 'notifications/push_service.dart';
 import 'screens/splash_header.dart';
 import 'state/app_scope.dart';
 import 'state/app_state.dart';
@@ -87,6 +91,49 @@ class _StudentAppShellState extends State<StudentAppShell> {
   StallBill? _readyBill; // the bill whose "Your food is ready" pop-up is showing
   final _payKey = GlobalKey<PaySheetState>();
   final _loginKey = GlobalKey<LoginScreenState>();
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // In the background the live connection is closed, so the server sends order alerts to the phone at once
+    // (while connected it counts the student as "in the app" and only fills the in-app inbox).
+    // Back in the foreground: reconnect and reload the orders straight away.
+    _lifecycle = AppLifecycleListener(
+      onHide: () {
+        if (mounted) AppScope.read(context).onAppHidden();
+      },
+      onResume: () {
+        if (mounted) AppScope.read(context).onAppResumed();
+      },
+    );
+    // A tapped push notification opens the matching tab (also when the tap launched the app).
+    NotificationTapBridge.handle = _onPushTap;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pending = PushService.takePendingTap();
+      if (pending != null) _onPushTap(pending);
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    if (NotificationTapBridge.handle == _onPushTap) NotificationTapBridge.handle = null;
+    super.dispose();
+  }
+
+  void _onPushTap(Map<String, String> data) {
+    if (!mounted) return;
+    final screen = data['screen'] ?? '';
+    setState(() {
+      if (screen == 'order' || (data['orderId']?.isNotEmpty ?? false)) {
+        _tab = AppTab.orders;
+      } else if (screen == 'menu' || screen == 'offers') {
+        _tab = AppTab.home;
+      }
+    });
+    unawaited(AppScope.read(context).refreshInbox());
+  }
 
   @override
   void didChangeDependencies() {
@@ -235,10 +282,21 @@ class _StudentAppShellState extends State<StudentAppShell> {
         resizeToAvoidBottomInset: true,
         body: Stack(children: [
           Column(children: [
-            Header(
-              onReplaySplash: () => setState(() => _replaySplash = true),
-              initials: inMain ? initialsOf(s.currentUser.name) : null,
-              onOpenProfile: () => setState(() => _tab = AppTab.profile),
+            AnimatedBuilder(
+              animation: s,
+              builder: (_, __) => Header(
+                onReplaySplash: () => setState(() => _replaySplash = true),
+                initials: inMain ? initialsOf(s.currentUser.name) : null,
+                onOpenProfile: () => setState(() => _tab = AppTab.profile),
+                notificationUnread: s.inboxUnread,
+                onOpenNotifications: s.currentUser.isLoggedIn
+                    ? () => showNotificationInbox(context, onOpen: (n) {
+                          final orderId = n.payload['orderId'] as String?;
+                          if (orderId != null) setState(() => _tab = AppTab.orders);
+                          else if (n.deepLink == 'menu') setState(() => _tab = AppTab.home);
+                        })
+                    : null,
+              ),
             ),
             Expanded(child: _PageTransition(pageKey: _pageKey(s), order: _pageOrder(s), child: body)),
           ]),

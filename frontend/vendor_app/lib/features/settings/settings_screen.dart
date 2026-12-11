@@ -10,6 +10,7 @@ import '../../services/audio_service.dart';
 import '../../services/local_storage_service.dart';
 import '../../services/tts_service.dart';
 import '../auth/auth_cubit.dart';
+import '../../core/widgets/app_version_text.dart';
 import '../../core/widgets/brand_logo.dart';
 import '../../core/widgets/app_dialog.dart';
 
@@ -169,8 +170,8 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 const BrandLockup(height: 32),
                 const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Brunchy Vendor • v1.0.0+1',
+                AppVersionText(
+                  prefix: 'Brunchy Vendor • v',
                   style: theme.textTheme.bodySmall?.copyWith(color: AppColors.grey500),
                 ),
                 const SizedBox(height: 2),

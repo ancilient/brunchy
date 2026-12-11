@@ -31,6 +31,8 @@ interface BillRow {
   expired_at: Date | null;
   cancel_reason: string | null;
   created_at: Date;
+  batch_id: number | null;
+  collected_offline_at: Date | null;
   user_id: number;
   student_name: string;
   order_status: string;
@@ -46,6 +48,7 @@ interface ItemRow {
   qty_requested: number;
   quantity: number;
   item_status: string;
+  note: string | null;
 }
 
 const dateOnly = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
@@ -89,7 +92,13 @@ function serializeBill(b: BillRow, items: ItemRow[]) {
         qtyRequested: i.qty_requested,
         quantity: i.quantity,
         status: i.item_status,
+        /** The student's kitchen note for this item ("less spicy"), or null. */
+        note: i.note ?? null,
       })),
+    /** The vendor batch this bill was reviewed in (null for bills paid before batching). */
+    batchId: b.batch_id == null ? null : String(b.batch_id),
+    /** Device time of a handover recorded offline and reconciled later (null otherwise). */
+    collectedOfflineAt: iso(b.collected_offline_at),
     createdAt: iso(b.created_at),
     estimatedReadyAt: iso(b.estimated_ready_at),
     acceptedAt: iso(b.accepted_at),

@@ -9,6 +9,7 @@ import '../../core/constants/app_colors.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../injection_container.dart';
 import '../../services/local_storage_service.dart';
+import '../../services/notification_service.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -75,6 +76,11 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       if (!mounted) return;
       context.go('/login');
       return;
+    }
+
+    if (!kUseMock && sl.isRegistered<NotificationService>()) {
+      unawaited(sl<NotificationService>().initPush());
+      unawaited(sl<NotificationService>().refreshInbox());
     }
 
     if (storage.hasValidSelectionForToday()) {

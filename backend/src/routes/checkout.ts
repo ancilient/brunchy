@@ -20,7 +20,17 @@ checkoutRouter.post('/checkout', rateLimit('checkout', 10, 60, byUser), async (r
   const body = z
     .object({
       canteenId: id,
-      items: z.array(z.object({ productId: id, qty: z.number().int().min(1).max(20) })).min(1).max(30),
+      items: z
+        .array(
+          z.object({
+            productId: id,
+            qty: z.number().int().min(1).max(20),
+            // Kitchen note for this item ("less spicy"); empty notes are dropped.
+            note: z.string().trim().max(200, 'A kitchen note can be at most 200 characters').optional(),
+          }),
+        )
+        .min(1)
+        .max(30),
       idempotencyKey: z.string().min(8).max(64),
     })
     .parse(req.body);

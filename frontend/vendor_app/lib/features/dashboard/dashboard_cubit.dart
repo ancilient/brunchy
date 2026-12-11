@@ -33,6 +33,25 @@ class DashboardCubit extends Cubit<DashboardState> {
     }
   }
 
+  /// Reloads the shown period without the loading shimmer (e.g. each time the Dashboard tab is opened), so sales
+  /// from orders collected since the last load show up straight away.
+  Future<void> refresh({required String stallId}) async {
+    final s = state;
+    if (s is! DashboardLoaded) {
+      return retry(stallId: stallId);
+    }
+    try {
+      final stats = await _dashboardRepository.getDashboard(stallId: stallId, period: s.period);
+      final now = state;
+      // Skip if the period was changed while this was loading.
+      if (now is DashboardLoaded && now.period == s.period) {
+        emit(DashboardLoaded(stats: stats, period: s.period, chartMetric: now.chartMetric));
+      }
+    } catch (_) {
+      // Keep the figures already on screen; the pull-to-refresh and the refresh button still report errors.
+    }
+  }
+
   Future<void> retry({required String stallId}) async {
     final s = state;
     final period = s is DashboardError ? s.period : DashboardPeriod.today;

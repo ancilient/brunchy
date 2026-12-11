@@ -80,6 +80,15 @@ const schema = z.object({
   UPLOADS_DIR: z.string().default('../deploy/uploads'),
   // Public address of that folder, e.g. https://api.example.in/uploads (empty = this server's own /uploads).
   PUBLIC_UPLOADS_URL: z.string().default(''),
+
+  /** Notifications rollout: 1 = launch set, 2 = ops/vendor/admin, 3 = promos (see docs notifications spec). */
+  NOTIFICATION_PHASE: z.coerce.number().int().min(1).max(3).default(3),
+  /** Firebase Cloud Messaging legacy server key (deprecated; use service account on new projects). */
+  FCM_SERVER_KEY: z.string().default(''),
+  /** Path to Firebase service-account JSON (FCM HTTP v1). Recommended. */
+  FCM_SERVICE_ACCOUNT_PATH: z.string().default(''),
+  /** Inline service-account JSON (alternative to PATH; use PATH in production). */
+  FCM_SERVICE_ACCOUNT_JSON: z.string().default(''),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -95,6 +104,9 @@ export const config = {
   RAZORPAY_KEY_ID: parsed.data.RAZORPAY_KEY_ID ?? '',
   RAZORPAY_KEY_SECRET: parsed.data.RAZORPAY_KEY_SECRET ?? '',
   RAZORPAY_WEBHOOK_SECRET: parsed.data.RAZORPAY_WEBHOOK_SECRET ?? '',
+  FCM_SERVER_KEY: parsed.data.FCM_SERVER_KEY ?? '',
+  FCM_SERVICE_ACCOUNT_PATH: parsed.data.FCM_SERVICE_ACCOUNT_PATH ?? '',
+  FCM_SERVICE_ACCOUNT_JSON: parsed.data.FCM_SERVICE_ACCOUNT_JSON ?? '',
 };
 export const isProduction = config.NODE_ENV === 'production';
 

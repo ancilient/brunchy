@@ -43,6 +43,7 @@ export interface UserRow {
   canteen_id: number | null;
   no_show_count: number;
   ordering_paused_until: Date | null;
+  promo_notifications_enabled: number;
   is_active: number;
 }
 
@@ -59,6 +60,7 @@ export const serializeUser = (u: UserRow) => ({
   canteenId: idStr(u.canteen_id),
   noShowCount: u.no_show_count,
   orderingPausedUntil: u.ordering_paused_until?.toISOString() ?? null,
+  promoNotificationsEnabled: Boolean(u.promo_notifications_enabled ?? 1),
 });
 
 export const findUserById = (id: number) => one<UserRow>(pool, 'SELECT * FROM users WHERE user_id = ? AND is_active = TRUE', [id]);

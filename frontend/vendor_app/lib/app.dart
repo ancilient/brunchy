@@ -11,7 +11,7 @@ class BrunchyVendorApp extends StatelessWidget {
     return MaterialApp.router(
       title: 'Brunchy Vendor',
       theme: AppTheme.light,
-      routerConfig: buildRouter(),
+      routerConfig: appRouter,
       debugShowCheckedModeBanner: false,
       // Fits every page to the device (text size, centred column on wide screens) and keeps mint behind
       // every page, so the cross-fade between pages never shows black.

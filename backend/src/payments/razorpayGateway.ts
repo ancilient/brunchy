@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { config } from '../config.js';
 import { AppError } from '../errors.js';
 import { logger } from '../logger.js';
-import type { PaymentEvent, PaymentGateway } from './gateway.js';
+import type { GatewayWebhookEvent, PaymentEvent, PaymentGateway, RefundEvent } from './gateway.js';
 
 const ORDERS_URL = 'https://api.razorpay.com/v1/orders';
 
@@ -107,8 +107,20 @@ export const razorpayGateway: PaymentGateway = {
   parseWebhook(rawBody) {
     const body = JSON.parse(rawBody.toString('utf8')) as {
       event?: string;
-      payload?: { payment?: { entity?: Record<string, unknown> } };
+      payload?: { payment?: { entity?: Record<string, unknown> }; refund?: { entity?: Record<string, unknown> } };
     };
+
+    const refundEnt = body.payload?.refund?.entity;
+    if (body.event === 'refund.processed' && refundEnt && typeof refundEnt.id === 'string' && typeof refundEnt.payment_id === 'string') {
+      if (typeof refundEnt.amount !== 'number') return null;
+      return {
+        type: 'refund.processed',
+        gatewayRefundRef: refundEnt.id,
+        gatewayPaymentRef: refundEnt.payment_id,
+        amountPaise: refundEnt.amount,
+      } satisfies RefundEvent;
+    }
+
     const payment = body.payload?.payment?.entity;
     if (!payment || typeof payment.id !== 'string' || typeof payment.order_id !== 'string') return null;
     if (typeof payment.amount !== 'number') return null;

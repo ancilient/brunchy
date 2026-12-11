@@ -10,6 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  brunchy_push:
+    path: ../../notifications/apps/flutter_push
   # Ranges, not exact versions, so `flutter pub get` picks the newest one that works with your Flutter.
   shared_preferences: '>=2.2.0 <3.0.0'   # keeps orders, cart and login on the phone
   google_fonts: '>=6.2.1 <9.0.0'         # Inter, Poppins, JetBrains Mono (same fonts as the React app)
@@ -37,7 +39,9 @@ flutter:
     - assets/stall_photos/
     - assets/food/
     - assets/services/
+    - assets/empty/
     - assets/brand/tamil_breakfast.jpg
+    - assets/brand/google_g.svg
 
 # Yellow burger app icon (the real full-bleed square logo, app icon/original). Run: dart run flutter_launcher_icons
 # The adaptive background is the icon's own yellow, so the inset foreground blends into it seamlessly.

@@ -24,6 +24,7 @@ import 'services/offline_handover_store.dart';
 import 'services/audio_service.dart';
 import 'services/tts_service.dart';
 import 'services/realtime_service.dart';
+import 'services/notification_service.dart';
 import 'features/orders/orders_cubit.dart';
 import 'features/menu/menu_cubit.dart';
 import 'features/inventory/inventory_cubit.dart';
@@ -77,6 +78,8 @@ void _registerRemoteRepositories(SharedPreferences prefs) {
   final api = VendorApi(prefs);
   sl.registerSingleton<VendorApi>(api);
   sl.registerSingleton<VendorOperations>(VendorOperations(api));
+  final notifications = NotificationService(api);
+  sl.registerSingleton<NotificationService>(notifications);
   sl.registerSingleton<AuthRepository>(RemoteAuthRepository(api, prefs));
   final orders = RemoteOrderRepository(api, OfflineHandoverStore(prefs));
   sl.registerSingleton<OrderRepository>(orders);
