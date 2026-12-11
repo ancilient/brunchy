@@ -5,6 +5,7 @@ import { logger } from './logger.js';
 import { verifyAccessToken } from './middleware/auth.js';
 import { loadBills, loadOrder } from './services/orders.js';
 import { markUserPresent, onBillNew, onBillUpdated } from './notifications/notify.js';
+import { clearUserPresent } from './notifications/presence.js';
 
 /**
  * Live updates (build guide: push instead of polling).
@@ -36,7 +37,17 @@ export function attachRealtime(server: HttpServer) {
     if (user.role === 'manager' && user.canteenId) socket.join(`canteen:${user.canteenId}`);
     void markUserPresent(user.id);
     const heartbeat = setInterval(() => void markUserPresent(user.id), 60_000);
-    socket.on('disconnect', () => clearInterval(heartbeat));
+    socket.on('disconnect', () => {
+      clearInterval(heartbeat);
+      // The student app disconnects when it goes to the background. Once no connection is left, stop
+      // treating the user as "in the app" so order alerts reach the phone at once (not up to 2 minutes later).
+      const room = `user:${user.id}`;
+      void io
+        ?.in(room)
+        .fetchSockets()
+        .then((left) => (left.length ? undefined : clearUserPresent(user.id)))
+        .catch((err) => logger.warn({ err }, 'presence clear failed'));
+    });
   });
   return io;
 }

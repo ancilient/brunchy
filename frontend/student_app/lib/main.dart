@@ -96,11 +96,17 @@ class _StudentAppShellState extends State<StudentAppShell> {
   @override
   void initState() {
     super.initState();
-    // Back in the foreground: reload the orders at once instead of waiting for the live connection to reconnect,
-    // so an order the stall accepted or marked Ready meanwhile shows its new status straight away.
-    _lifecycle = AppLifecycleListener(onResume: () {
-      if (mounted) AppScope.read(context).refreshOrders();
-    });
+    // In the background the live connection is closed, so the server sends order alerts to the phone at once
+    // (while connected it counts the student as "in the app" and only fills the in-app inbox).
+    // Back in the foreground: reconnect and reload the orders straight away.
+    _lifecycle = AppLifecycleListener(
+      onHide: () {
+        if (mounted) AppScope.read(context).onAppHidden();
+      },
+      onResume: () {
+        if (mounted) AppScope.read(context).onAppResumed();
+      },
+    );
     // A tapped push notification opens the matching tab (also when the tap launched the app).
     NotificationTapBridge.handle = _onPushTap;
     WidgetsBinding.instance.addPostFrameCallback((_) {

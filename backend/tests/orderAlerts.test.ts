@@ -1,7 +1,9 @@
+import { io as connect } from 'socket.io-client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { exec, one, pool, rows } from '../src/db/pool.js';
 import { copyByKey } from '../src/notifications/copy.js';
 import { isCapExempt } from '../src/notifications/notify.js';
+import { redis } from '../src/redis.js';
 import { eventEnabled } from '../src/notifications/phases.js';
 import { api, closeAll, createStudent, placePaidOrder, resetDb, setStock, startServer, studentToken, tokenFor, VENDOR_BURGER } from './helpers.js';
 
@@ -110,5 +112,53 @@ describe('order placed / accepted alerts', () => {
     const r = await client.patch(`/vendor/bills/${o.bills[0].id}/status`, { status: 'ready' }, burger());
     expect(r.status).toBe(200);
     expect((await inbox(student)).map((x) => x.event_key)).toContain('order.ready');
+  });
+});
+
+describe('presence follows the live connection', () => {
+  const present = async (userId: number) => (await redis.get(`notify:present:${userId}`)) === '1';
+  async function open(token: string) {
+    const socket = connect(server.url, { auth: { token }, transports: ['websocket'] });
+    await new Promise<void>((resolve, reject) => {
+      socket.on('connect', () => resolve());
+      socket.on('connect_error', reject);
+    });
+    return socket;
+  }
+  const waitFor = async (check: () => Promise<boolean>) => {
+    for (let i = 0; i < 50; i++) {
+      if (await check()) return true;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    return false;
+  };
+
+  it('closing the last connection (app sent to the background) clears presence at once', async () => {
+    const student = await createStudent();
+    const socket = await open(studentToken(student));
+    expect(await waitFor(() => present(student))).toBe(true);
+    socket.disconnect();
+    expect(await waitFor(async () => !(await present(student)))).toBe(true);
+  });
+
+  it('a second open connection keeps the student present', async () => {
+    const student = await createStudent();
+    const a = await open(studentToken(student));
+    const b = await open(studentToken(student));
+    a.disconnect();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(await present(student)).toBe(true);
+    b.disconnect();
+    expect(await waitFor(async () => !(await present(student)))).toBe(true);
+  });
+
+  it('right after the app goes to the background the student is no longer present when the stall accepts', async () => {
+    const student = await createStudent();
+    const socket = await open(studentToken(student));
+    await placePaidOrder(client, studentToken(student), [{ productId: '104', qty: 1 }]);
+    socket.disconnect();
+    expect(await waitFor(async () => !(await present(student)))).toBe(true);
+    await acceptAllBatches();
+    expect((await inbox(student)).map((r) => r.event_key)).toContain('order.accepted');
   });
 });
