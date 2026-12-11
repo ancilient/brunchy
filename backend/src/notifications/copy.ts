@@ -22,6 +22,31 @@ export interface EventCopy {
 export const NOTIFICATION_COPY: EventCopy[] = [
   // --- Student order updates ---
   {
+    // Sent once per order right after payment, so the student knows it went through.
+    key: 'order.placed',
+    audience: 'student',
+    channel: 'orders',
+    kind: 'order',
+    deepLink: 'order',
+    variants: [
+      { title: 'Order placed ✅', body: "{stall} has your order. We'll tell you when it's accepted." },
+      { title: "Got it! You're in the queue 🧾", body: "Your {item} is on its way to {stall}. We'll ping you when it's accepted." },
+    ],
+  },
+  {
+    // Sent per bill when the stall accepts. Never put the pickup code here: alerts show on the
+    // lock screen, where anyone could read it and collect the food.
+    key: 'order.accepted',
+    audience: 'student',
+    channel: 'orders',
+    kind: 'order',
+    deepLink: 'order',
+    variants: [
+      { title: '{stall} accepted your order 🍳', body: "Your pickup code is in the app. We'll tell you when it's ready." },
+      { title: 'Cooking started 👨‍🍳', body: "{stall} is making your {item}. We'll ping you when it's ready." },
+    ],
+  },
+  {
     key: 'order.ready',
     audience: 'student',
     channel: 'orders',
