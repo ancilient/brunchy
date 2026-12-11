@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../services/notification_service.dart';
@@ -51,8 +50,9 @@ Future<void> showVendorNotificationInbox(BuildContext context, NotificationServi
                             onTap: () async {
                               await service.markRead(n.id);
                               if (ctx.mounted) Navigator.pop(ctx);
-                              final billId = n.payload['billId'] as String?;
-                              if (billId != null && ctx.mounted) ctx.go('/orders');
+                              NotificationService.openFromPayload(
+                                n.payload.map((k, v) => MapEntry(k, '$v')),
+                              );
                             },
                           );
                         },

@@ -764,12 +764,11 @@ double _round2(double v) => (v * 100).roundToDouble() / 100;
 
 // ---------------- formatting, matching what the browser shows ----------------
 /// Like JavaScript's number printing: 84 -> "84", 89.25 -> "89.25", 4.5 -> "4.5".
+/// Rupee amounts: whole rupees without decimals (₹40), anything with paise always with two (₹42.40, ₹1.20).
 String fmtNum(double v) {
   final r = _round2(v);
   if (r == r.roundToDouble()) return r.toInt().toString();
-  var s = r.toStringAsFixed(2);
-  if (s.endsWith('0')) s = s.substring(0, s.length - 1);
-  return s;
+  return r.toStringAsFixed(2);
 }
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
