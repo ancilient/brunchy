@@ -163,7 +163,7 @@ class _BatchesScreenState extends State<BatchesScreen> {
                       Text('Batch ${batch.label}',
                           style: Theme.of(ctx).textTheme.headlineSmall),
                       Text(
-                          '${batch.billCount} orders • ${batch.workload} workload'),
+                          '${_orders(batch.billCount)} • ${batch.workload} workload'),
                       Text(
                           'Already in kitchen / awaiting pickup: ${_board!.pendingInKitchen}'),
                       if (batch.delayed)
@@ -260,7 +260,7 @@ class _BatchesScreenState extends State<BatchesScreen> {
                 Text(
                     'Batch size: ${board.batchSize} • Close after ${board.batchCloseMin} min'),
                 Text(
-                    '${board.pendingInKitchen} orders in kitchen / awaiting pickup'),
+                    '${_orders(board.pendingInKitchen)} in kitchen / awaiting pickup'),
                 if (board.nextBatchAfter?.isAfter(DateTime.now()) == true)
                   Text(
                       'Next batch delayed until ${board.nextBatchAfter!.toLocal()}'),
@@ -279,7 +279,7 @@ class _BatchesScreenState extends State<BatchesScreen> {
                 ...board.batches.map((batch) => Card(
                         child: ListTile(
                       title: Text(
-                          'Batch ${batch.label} • ${batch.billCount} orders'),
+                          'Batch ${batch.label} • ${_orders(batch.billCount)}'),
                       subtitle: Text(
                           '${batch.delayed ? 'Delayed' : batch.status == 'open' ? 'Filling' : 'Awaiting acceptance'} • ${batch.workload} workload'),
                       trailing: const Icon(Icons.chevron_right),
@@ -290,3 +290,6 @@ class _BatchesScreenState extends State<BatchesScreen> {
             ])),
       );
 }
+
+/// "1 order", "2 orders".
+String _orders(int n) => '$n ${n == 1 ? 'order' : 'orders'}';
