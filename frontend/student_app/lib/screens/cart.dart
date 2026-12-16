@@ -6,6 +6,7 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../state/models.dart';
 import '../ui/ad_slot.dart';
+import '../ui/festive.dart';
 import '../ui/icons.dart';
 import '../ui/playful.dart';
 import '../ui/states.dart';
@@ -45,13 +46,13 @@ class _BreakSlotStack extends StatelessWidget {
             left: (order.length - 1 - pos) * 7.0,
             right: (order.length - 1 - pos) * 7.0,
             height: _full,
-            child: _card(_slots[order[pos]], order[pos] == front),
+            child: _card(_slots[order[pos]], order[pos] == front, isChristmas(context)),
           ),
       ]),
     );
   }
 
-  Widget _card((String, String, String, String, List<Color>) slot, bool isFront) {
+  Widget _card((String, String, String, String, List<Color>) slot, bool isFront, bool xmas) {
     final (id, title, line, icon, colors) = slot;
     // Brown text on the honey card, white on the brown ones.
     final fg = colors.first.computeLuminance() > 0.5 ? C.espresso : Colors.white;
@@ -68,6 +69,8 @@ class _BreakSlotStack extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(clipBehavior: Clip.none, children: [
+          // Christmas: a few snowflakes drift over the chosen card.
+          if (xmas && isFront) const Positioned.fill(child: Snowfall(count: 12, seed: 13, speed: 0.6)),
           // large faint icon in the corner of the front card
           Positioned(right: -6, bottom: -18, child: Opacity(opacity: isFront ? 0.14 : 0, child: LIcon(icon, size: 84, color: fg, strokeWidth: 1.6))),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -184,6 +187,7 @@ class CartScreen extends StatelessWidget {
                     txt('${s.cartCanteen?.name ?? 'Canteen'} · ${s.cart.length} item${s.cart.length == 1 ? '' : 's'}', 12, color: C.slate500),
                   ]),
                 ),
+                if (s.christmasTheme) const Padding(padding: EdgeInsets.only(right: 14), child: Santa(height: 46)),
                 if (s.cart.isNotEmpty)
                   Tap(
                     onTap: s.clearCart,

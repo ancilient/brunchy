@@ -18,6 +18,7 @@ import 'screens/splash_header.dart';
 import 'state/app_scope.dart';
 import 'state/app_state.dart';
 import 'state/models.dart';
+import 'ui/festive.dart';
 import 'ui/icons.dart';
 import 'ui/motion.dart';
 import 'ui/responsive_frame.dart';
@@ -376,7 +377,7 @@ class _StudentAppShellState extends State<StudentAppShell> {
                   child: Center(
                     child: t == AppTab.cart
                         ? PopOnChange(key: cartTargetKey, value: null, trigger: cartLanded, amount: 0.25, child: _DockIcon(icon: icon, active: active))
-                        : _DockIcon(icon: icon, active: active),
+                        : _DockIcon(icon: icon, active: active, star: t == AppTab.home && s.christmasTheme),
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -453,9 +454,10 @@ class _StudentAppShellState extends State<StudentAppShell> {
 /// A dock icon that plays its own one-off action when its tab becomes active:
 /// Home hops, the Cart bag swings from its handle, Orders flips like a page, Profile pulses like a heartbeat.
 class _DockIcon extends StatefulWidget {
-  const _DockIcon({required this.icon, required this.active});
+  const _DockIcon({required this.icon, required this.active, this.star = false});
   final String icon;
   final bool active;
+  final bool star; // Christmas: the Home tab shows a gold star
   @override
   State<_DockIcon> createState() => _DockIconState();
 }
@@ -515,7 +517,7 @@ class _DockIconState extends State<_DockIcon> with SingleTickerProviderStateMixi
       builder: (_, color, __) => AnimatedBuilder(
         animation: _c,
         builder: (_, child) => _action(_c.value, child!),
-        child: LIcon(widget.icon, size: 20, color: color ?? C.slate500),
+        child: widget.star ? const XmasStar(size: 21) : LIcon(widget.icon, size: 20, color: color ?? C.slate500),
       ),
     );
   }

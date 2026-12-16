@@ -2,8 +2,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lottie/lottie.dart';
 
+import '../ui/festive.dart';
 import '../ui/icons.dart';
 import '../ui/theme.dart';
 
@@ -118,10 +120,12 @@ class Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // Christmas: espresso header with falling snow and twinkling stars, the logo wears a Santa hat.
+    final xmas = isChristmas(context);
+    final bar = Container(
       decoration: BoxDecoration(
-        color: C.page,
-        border: Border(bottom: BorderSide(color: C.a(C.amber200, 0.6))),
+        color: xmas ? Colors.transparent : C.page,
+        border: xmas ? null : Border(bottom: BorderSide(color: C.a(C.amber200, 0.6))),
         boxShadow: [BoxShadow(color: C.a(Colors.black, 0.05), blurRadius: 2, offset: const Offset(0, 1))],
       ),
       padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top),
@@ -132,13 +136,13 @@ class Header extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(children: [
               // Brand & Subtitle
-              brandLogo(40),
+              xmas ? SantaHat(width: 26, left: 1, top: -9, child: brandLogo(40)) : brandLogo(40),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  txt('Brunchy', 20, w: w8, font: F.display, spacing: -0.5, height: 1),
+                  txt('Brunchy', 20, w: w8, font: F.display, spacing: -0.5, height: 1, color: xmas ? Colors.white : C.slate900),
                   const SizedBox(height: 2),
-                  txt('Pre-Book • Skip Queue • Enjoy Food', 10, w: w5, color: C.slate500),
+                  txt(xmas ? FestiveCopy(DateTime.now()).tagline : 'Pre-Book • Skip Queue • Enjoy Food', 10, w: w5, color: xmas ? C.honeyLight : C.slate500, maxLines: 1),
                 ]),
               ),
               if (onOpenNotifications != null) ...[
@@ -194,6 +198,16 @@ class Header extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!xmas) return bar;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // light status-bar icons on the dark festive header
+      value: const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.light, statusBarBrightness: Brightness.dark),
+      child: Stack(children: [
+        const Positioned.fill(child: ColoredBox(color: C.espresso)),
+        const Positioned.fill(child: Snowfall(count: 26, stars: 7, seed: 7)),
+        bar,
+      ]),
     );
   }
 }

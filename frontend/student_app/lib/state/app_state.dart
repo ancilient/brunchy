@@ -15,12 +15,14 @@ import '../api/mappers.dart';
 import '../api/realtime.dart';
 import '../notifications/push_service.dart';
 import '../payments/razorpay_checkout.dart';
+import '../ui/festive.dart' show christmasThemeLive;
 import 'menu_data.dart';
 import 'models.dart';
 
 const _stateKey = 'brunchy_state_v2'; // cart and choices (v1 was the offline demo)
 const _userKey = 'brunchy_user_v2';
 const _menuCacheKey = 'brunchy_menu_cache_v1';
+const _forcedFestive = String.fromEnvironment('FESTIVE_THEME');
 
 final _loggedOut = UserProfile(userId: 0, name: '', phone: '', registerNo: '', isLoggedIn: false);
 
@@ -67,6 +69,13 @@ class AppState extends ChangeNotifier {
   String? supportPhone;
   String? supportWhatsapp;
   String? gstin;
+
+  /// Seasonal theme switched on from the admin panel (GET /app-config `festivalTheme`). The server sends it only
+  /// between its start and end dates, so it disappears by itself. Only the look changes; its colour is ignored
+  /// (the app keeps its own palette). `--dart-define=FESTIVE_THEME=christmas` previews it in a debug build.
+  String? festivalThemeName;
+  bool get christmasTheme =>
+      christmasThemeLive(_forcedFestive.isNotEmpty ? _forcedFestive : festivalThemeName, DateTime.now());
 
   /// True when the last menu refresh failed and the menu shown may be out of date.
   bool menuOffline = false;
@@ -174,6 +183,12 @@ class AppState extends ChangeNotifier {
       platformFeePercent = (fees['platformPercent'] as num?)?.toDouble() ?? platformFeePercent;
       convenienceFeePercent = (fees['conveniencePercent'] as num?)?.toDouble() ?? convenienceFeePercent;
       freeOrdersPerStudent = (fees['freeOrdersPerStudent'] as num?)?.toInt() ?? freeOrdersPerStudent;
+      final festival = r['festivalTheme'];
+      final name = festival is Map ? festival['name'] as String? : null;
+      if (name != festivalThemeName) {
+        festivalThemeName = name;
+        notifyListeners();
+      }
     } on ApiException catch (_) {
       // offline or an older server: keep what we have
     }
