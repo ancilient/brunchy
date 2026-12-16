@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../api/api_client.dart';
@@ -521,12 +522,17 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> with TickerProv
   Widget _festiveBackdrop(BuildContext context, Widget page) {
     if (!isChristmas(context)) return page;
     final pad = MediaQuery.of(context).padding;
-    return Stack(children: [
-      const Positioned.fill(child: Snowfall(count: 40, onDark: false, stars: 8, seed: 5, speed: 0.6)),
-      Positioned(left: 0, right: 0, top: pad.top, child: const StringLights(bulbs: 12)),
-      Positioned(left: 20, bottom: pad.bottom + 18, child: const IgnorePointer(child: XmasTree(height: 80))),
-      Positioned(right: 26, bottom: pad.bottom + 26, child: const IgnorePointer(child: XmasTree(height: 56))),
-      page,
-    ]);
+    // This white page covers the dark festive header, whose light status-bar icons would
+    // otherwise stay on and vanish against white: ask for dark icons here.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.dark, statusBarBrightness: Brightness.light),
+      child: Stack(children: [
+        const Positioned.fill(child: Snowfall(count: 40, onDark: false, stars: 8, seed: 5, speed: 0.6)),
+        Positioned(left: 0, right: 0, top: pad.top, child: const StringLights(bulbs: 12)),
+        Positioned(left: 20, bottom: pad.bottom + 18, child: const IgnorePointer(child: XmasTree(height: 80))),
+        Positioned(right: 26, bottom: pad.bottom + 26, child: const IgnorePointer(child: XmasTree(height: 56))),
+        page,
+      ]),
+    );
   }
 }
