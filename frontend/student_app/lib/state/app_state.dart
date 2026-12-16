@@ -15,6 +15,7 @@ import '../api/mappers.dart';
 import '../api/realtime.dart';
 import '../notifications/push_service.dart';
 import '../payments/razorpay_checkout.dart';
+import '../ui/festive.dart' show christmasThemeLive;
 import 'menu_data.dart';
 import 'models.dart';
 
@@ -74,11 +75,7 @@ class AppState extends ChangeNotifier {
   /// (the app keeps its own palette). `--dart-define=FESTIVE_THEME=christmas` previews it in a debug build.
   String? festivalThemeName;
   bool get christmasTheme =>
-      (_forcedFestive.isNotEmpty ? _forcedFestive : festivalThemeName ?? '').toLowerCase().contains('christmas') && _inChristmasSeason(DateTime.now());
-
-  /// Safety net: the Christmas look only ever shows from 1 to 30 Dec on the phone's calendar, even if the
-  /// server switch is left on by mistake.
-  static bool _inChristmasSeason(DateTime now) => now.month == 12 && now.day <= 30;
+      christmasThemeLive(_forcedFestive.isNotEmpty ? _forcedFestive : festivalThemeName, DateTime.now());
 
   /// True when the last menu refresh failed and the menu shown may be out of date.
   bool menuOffline = false;

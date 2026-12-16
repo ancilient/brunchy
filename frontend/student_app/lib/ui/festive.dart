@@ -22,6 +22,11 @@ class XC {
   static const skin = Color(0xFFF3DCC4);
 }
 
+/// The Christmas look shows when the server's festival theme is named Christmas, and only from 1 to 30 Dec on the
+/// phone's calendar (a safety net in case the server switch is left on). Works the same every year.
+bool christmasThemeLive(String? themeName, DateTime now) =>
+    (themeName ?? '').toLowerCase().contains('christmas') && now.month == 12 && now.day <= 30;
+
 /// True while the Christmas theme is live. Safe to call anywhere under AppScope.
 bool isChristmas(BuildContext context) => AppScope.of(context).christmasTheme;
 
@@ -345,22 +350,25 @@ class FestiveBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = FestiveCopy(DateTime.now());
+    // Narrow phones: smaller Santa and tree so the copy keeps its room; the card grows if the text wraps.
+    final narrow = MediaQuery.sizeOf(context).width < 360;
+    final art = narrow ? 0.78 : 1.0;
     return Container(
-      height: 150,
+      constraints: const BoxConstraints(minHeight: 150),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: C.espresso, borderRadius: BorderRadius.circular(24), boxShadow: C.softShadow(0.12)),
       child: Stack(children: [
         const Positioned(right: 0, top: 0, bottom: 0, width: 150, child: Snowfall(count: 10, seed: 11, speed: 0.7)),
         const Positioned(left: 0, right: 0, top: 0, child: StringLights()),
-        const Positioned(right: 6, bottom: 4, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [XmasTree(height: 66), Santa(height: 96)])),
+        Positioned(right: 6, bottom: 4, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [XmasTree(height: 66 * art), Santa(height: 96 * art)])),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 34, 150, 14),
+          padding: EdgeInsets.fromLTRB(18, 34, 150 * art, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             pill(copy.countdown, bg: C.honey, fg: C.espresso, size: 9.5, radius: 99, pad: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), spacing: 0.5),
             const SizedBox(height: 6),
-            txt(copy.bannerTitle, 18, w: w7, color: Colors.white, font: F.display, height: 1.2, maxLines: 2),
+            txt(copy.bannerTitle, 18, w: w7, color: Colors.white, font: F.display, height: 1.2, maxLines: 3),
             const SizedBox(height: 3),
-            txt(copy.bannerLine, 11, color: C.honeyLight, maxLines: 2, height: 1.35),
+            txt(copy.bannerLine, 11, color: C.honeyLight, maxLines: 3, height: 1.35),
           ]),
         ),
       ]),
@@ -375,7 +383,7 @@ class FestiveProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final copy = FestiveCopy(DateTime.now());
     return Container(
-      height: 66,
+      constraints: const BoxConstraints(minHeight: 66),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: C.espresso, borderRadius: BorderRadius.circular(22)),
       child: Stack(children: [
@@ -386,12 +394,12 @@ class FestiveProfileCard extends StatelessWidget {
             const XmasStar(size: 24),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 txt(copy.profileTitle, 13, w: w7, color: Colors.white),
-                txt(copy.profileLine, 11, color: C.honeyLight, maxLines: 1),
+                txt(copy.profileLine, 11, color: C.honeyLight, maxLines: 2),
               ]),
             ),
-            const Align(alignment: Alignment.bottomCenter, child: Padding(padding: EdgeInsets.only(right: 8), child: Santa(height: 62))),
+            const Padding(padding: EdgeInsets.only(right: 8, top: 6), child: Santa(height: 58)),
           ]),
         ),
       ]),
