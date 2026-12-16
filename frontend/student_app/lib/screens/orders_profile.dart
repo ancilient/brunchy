@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../state/models.dart';
+import '../ui/festive.dart';
 import '../ui/icons.dart';
 import '../ui/motion.dart';
 import '../ui/playful.dart';
@@ -90,13 +91,21 @@ class _PickupCodePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final has = code.isNotEmpty;
     final digits = has ? code.split('') : const ['?', '?', '?'];
+    final xmas = isChristmas(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: C.espresso, borderRadius: BorderRadius.circular(22)),
       child: Stack(clipBehavior: Clip.none, children: [
         Positioned(right: -70, top: -70, child: Container(width: 150, height: 150, decoration: BoxDecoration(shape: BoxShape.circle, color: C.a(C.honey, 0.10)))),
+        // Christmas: snow, fairy lights along the top and a tree in the corner. The code itself is untouched.
+        if (xmas) ...[
+          const Positioned(left: -18, right: -18, top: -16, bottom: -16, child: Snowfall(count: 14, seed: 17, speed: 0.6)),
+          const Positioned(left: -18, right: -18, top: -16, child: StringLights(bulbs: 10)),
+          const Positioned(right: -4, bottom: -6, child: IgnorePointer(child: XmasTree(height: 62))),
+        ],
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (xmas) const SizedBox(height: 14),
           txt('PICKUP CODE', 10, w: w6, color: C.tan, spacing: 1.6),
           const SizedBox(height: 10),
           // The code fades and grows in the moment the stall accepts and it arrives.
@@ -122,7 +131,10 @@ class _PickupCodePanel extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 10),
-          txt(has ? 'Say this code at the $stallName counter.' : 'Your code appears here as soon as the stall accepts.', 11.5, color: C.tan),
+          Padding(
+            padding: EdgeInsets.only(right: xmas ? 56 : 0), // keeps the line clear of the Christmas tree
+            child: txt(has ? 'Say this code at the $stallName counter.' : 'Your code appears here as soon as the stall accepts.', 11.5, color: C.tan),
+          ),
         ]),
       ]),
     );
@@ -562,7 +574,7 @@ class ProfilePage extends StatelessWidget {
                       boxShadow: [BoxShadow(color: C.a(C.espresso, 0.15), blurRadius: 6, offset: const Offset(0, 4))]),
                   alignment: Alignment.center,
                   child: txt(u.name.isEmpty ? '' : u.name.substring(0, 1), 18, w: w7, font: F.display, color: C.espresso),
-                ),
+                ).withSantaHat(s.christmasTheme),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -584,6 +596,7 @@ class ProfilePage extends StatelessWidget {
                 ),
               ]),
             ),
+            if (s.christmasTheme) ...[const SizedBox(height: 14), const FestiveProfileCard()],
             const SizedBox(height: 20),
             // Switch canteen
             Container(

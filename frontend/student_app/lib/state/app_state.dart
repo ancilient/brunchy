@@ -21,6 +21,7 @@ import 'models.dart';
 const _stateKey = 'brunchy_state_v2'; // cart and choices (v1 was the offline demo)
 const _userKey = 'brunchy_user_v2';
 const _menuCacheKey = 'brunchy_menu_cache_v1';
+const _forcedFestive = String.fromEnvironment('FESTIVE_THEME');
 
 final _loggedOut = UserProfile(userId: 0, name: '', phone: '', registerNo: '', isLoggedIn: false);
 
@@ -67,6 +68,17 @@ class AppState extends ChangeNotifier {
   String? supportPhone;
   String? supportWhatsapp;
   String? gstin;
+
+  /// Seasonal theme switched on from the admin panel (GET /app-config `festivalTheme`). The server sends it only
+  /// between its start and end dates, so it disappears by itself. Only the look changes; its colour is ignored
+  /// (the app keeps its own palette). `--dart-define=FESTIVE_THEME=christmas` previews it in a debug build.
+  String? festivalThemeName;
+  bool get christmasTheme =>
+      (_forcedFestive.isNotEmpty ? _forcedFestive : festivalThemeName ?? '').toLowerCase().contains('christmas') && _inChristmasSeason(DateTime.now());
+
+  /// Safety net: the Christmas look only ever shows from 1 to 30 Dec on the phone's calendar, even if the
+  /// server switch is left on by mistake.
+  static bool _inChristmasSeason(DateTime now) => now.month == 12 && now.day <= 30;
 
   /// True when the last menu refresh failed and the menu shown may be out of date.
   bool menuOffline = false;
@@ -174,6 +186,12 @@ class AppState extends ChangeNotifier {
       platformFeePercent = (fees['platformPercent'] as num?)?.toDouble() ?? platformFeePercent;
       convenienceFeePercent = (fees['conveniencePercent'] as num?)?.toDouble() ?? convenienceFeePercent;
       freeOrdersPerStudent = (fees['freeOrdersPerStudent'] as num?)?.toInt() ?? freeOrdersPerStudent;
+      final festival = r['festivalTheme'];
+      final name = festival is Map ? festival['name'] as String? : null;
+      if (name != festivalThemeName) {
+        festivalThemeName = name;
+        notifyListeners();
+      }
     } on ApiException catch (_) {
       // offline or an older server: keep what we have
     }

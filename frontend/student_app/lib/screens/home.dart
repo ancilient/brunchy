@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../state/models.dart';
+import '../ui/festive.dart';
 import '../ui/icons.dart';
 import '../ui/motion.dart';
 import '../ui/playful.dart';
@@ -144,7 +145,8 @@ class _StudentHomeState extends State<StudentHome> {
             if (_service != 0)
               _comingSoon()
             else ...[
-            GreetingHeader(name: s.currentUser.name),
+            // Christmas: the festive banner stands in for the time-of-day greeting while the theme is on.
+            if (s.christmasTheme) const FestiveBanner() else GreetingHeader(name: s.currentUser.name),
             const SizedBox(height: 16),
             _statusRow(current, canteenOpen),
             const SizedBox(height: 14),
@@ -237,6 +239,7 @@ class _StudentHomeState extends State<StudentHome> {
   Widget _serviceTab(int i) {
     final (name, asset, soon) = _services[i];
     final active = _service == i;
+    final xmas = isChristmas(context);
     return Tap(
       onTap: () => setState(() {
         _service = i;
@@ -278,7 +281,7 @@ class _StudentHomeState extends State<StudentHome> {
           ),
         ]),
       ),
-    );
+    ).withSnowCap(xmas);
   }
 
   /// Mom's Kitchen and FitFuel are not open yet: a friendly coming-soon page with a way back to the canteen.
@@ -292,13 +295,24 @@ class _StudentHomeState extends State<StudentHome> {
       child: EntranceMotion(
         key: ValueKey(_service),
         child: Column(children: [
-          Container(
-            width: 200,
-            height: 200,
-            decoration: const BoxDecoration(color: C.slate50, shape: BoxShape.circle),
-            alignment: Alignment.center,
-            child: Image.asset(asset, width: 150, height: 150, filterQuality: FilterQuality.medium),
-          ),
+          Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+            Container(
+              width: 200,
+              height: 200,
+              clipBehavior: Clip.antiAlias,
+              decoration: const BoxDecoration(color: C.slate50, shape: BoxShape.circle),
+              alignment: Alignment.center,
+              child: Stack(alignment: Alignment.center, children: [
+                if (isChristmas(context)) const Positioned.fill(child: Snowfall(count: 14, onDark: false, seed: 21, speed: 0.6)),
+                Image.asset(asset, width: 150, height: 150, filterQuality: FilterQuality.medium),
+              ]),
+            ),
+            if (isChristmas(context)) ...[
+              const Positioned(left: -64, bottom: 10, child: XmasTree(height: 70)),
+              const Positioned(right: -62, bottom: 6, child: Santa(height: 78)),
+              const Positioned(left: -30, top: 10, child: XmasStar(size: 20)),
+            ],
+          ]),
           const SizedBox(height: 22),
           pill('COMING SOON', bg: C.amber100, fg: C.caramel, size: 10, radius: 99, pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), spacing: 1),
           const SizedBox(height: 12),
@@ -1117,10 +1131,10 @@ class FloatingCartBar extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 320),
         child: Tap(
           onTap: onOpenCart,
-          child: Container(
+          child: _festive(context, Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: C.espresso,
+              color: isChristmas(context) ? Colors.transparent : C.espresso,
               borderRadius: BorderRadius.circular(20),
               boxShadow: [BoxShadow(color: C.a(C.brand, 0.35), blurRadius: 24, offset: const Offset(0, 12), spreadRadius: -6)],
             ),
@@ -1161,9 +1175,24 @@ class FloatingCartBar extends StatelessWidget {
                 ]),
               ),
             ]),
-          ),
+          )),
         ),
       ),
     );
+  }
+
+  /// Christmas: snow falls behind the bar and Santa peeks over its top edge.
+  Widget _festive(BuildContext context, Widget bar) {
+    if (!isChristmas(context)) return bar;
+    return Stack(clipBehavior: Clip.none, children: [
+      Positioned.fill(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: const ColoredBox(color: C.espresso, child: Snowfall(count: 9, seed: 4, speed: 0.7)),
+        ),
+      ),
+      bar,
+      const Positioned(left: 14, top: -30, child: IgnorePointer(child: Santa(height: 34))),
+    ]);
   }
 }

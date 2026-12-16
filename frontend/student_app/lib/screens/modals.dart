@@ -8,6 +8,7 @@ import '../api/api_client.dart';
 import '../payments/payment_mode.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
+import '../ui/festive.dart';
 import '../ui/icons.dart';
 import '../ui/motion.dart';
 import '../ui/playful.dart';
@@ -830,12 +831,18 @@ class FoodReadySheet extends StatelessWidget {
       builder: (close) => Column(mainAxisSize: MainAxisSize.min, children: [
         const SizedBox(height: 4),
         // The bell rings and honey, idli and chilli confetti burst out from behind it.
-        const SizedBox(
+        SizedBox(
           width: 112,
           height: 112,
           child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-            Positioned(left: -120, right: -120, top: -100, bottom: -100, child: FoodConfettiBurst(delay: Duration(milliseconds: 250), count: 26, reach: 0.9)),
-            _ReadyBell(),
+            const Positioned(left: -120, right: -120, top: -100, bottom: -100, child: FoodConfettiBurst(delay: Duration(milliseconds: 250), count: 26, reach: 0.9)),
+            const _ReadyBell(),
+            // Christmas: Santa and a tree stand either side of the bell.
+            if (isChristmas(context)) ...[
+              const Positioned(right: -92, bottom: -8, child: IgnorePointer(child: Santa(height: 80))),
+              const Positioned(left: -86, bottom: -6, child: IgnorePointer(child: XmasTree(height: 64))),
+              const Positioned(right: -4, top: 2, child: XmasStar(size: 20)),
+            ],
           ]),
         ),
         const SizedBox(height: 18),
@@ -912,7 +919,7 @@ class _ReadyBellState extends State<_ReadyBell> with SingleTickerProviderStateMi
                 decoration: BoxDecoration(shape: BoxShape.circle, color: C.honey, boxShadow: C.softShadow(0.2)),
                 alignment: Alignment.center,
                 child: const LIcon('Bell', size: 32, color: C.espresso),
-              ),
+              ).withSantaHat(isChristmas(context), width: 34, left: 10, top: -14),
             ),
           ]);
         },

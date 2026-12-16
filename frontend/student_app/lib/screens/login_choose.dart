@@ -9,6 +9,7 @@ import '../api/google_auth.dart';
 import '../state/app_scope.dart';
 import '../state/models.dart';
 import '../state/terms.dart';
+import '../ui/festive.dart';
 import '../ui/icons.dart';
 import '../ui/states.dart';
 import '../ui/theme.dart';
@@ -391,7 +392,7 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> with TickerProv
         duration: const Duration(milliseconds: 300),
         child: Material(
           color: C.page,
-          child: LayoutBuilder(
+          child: _festiveBackdrop(context, LayoutBuilder(
             builder: (context, box) => SingleChildScrollView(
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: box.maxHeight),
@@ -418,7 +419,7 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> with TickerProv
                         alignment: Alignment.center,
                         child: const LIcon('Check', size: 44, color: C.espresso, strokeWidth: 3),
                       ),
-                    ),
+                    ).withChristmasFriends(isChristmas(context)),
                     const SizedBox(height: 28),
                     _rise(_step(0.2, 0.6), txt(first.isEmpty ? 'Welcome!' : 'Welcome, $first!', 26, w: w8, font: F.display, align: TextAlign.center)),
                     const SizedBox(height: 8),
@@ -510,9 +511,22 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> with TickerProv
                 ),
               ),
             ),
-          ),
+          )),
         ),
       ),
     );
+  }
+
+  /// Christmas: light snow and stars on the page, fairy lights along the top and two trees at the bottom.
+  Widget _festiveBackdrop(BuildContext context, Widget page) {
+    if (!isChristmas(context)) return page;
+    final pad = MediaQuery.of(context).padding;
+    return Stack(children: [
+      const Positioned.fill(child: Snowfall(count: 40, onDark: false, stars: 8, seed: 5, speed: 0.6)),
+      Positioned(left: 0, right: 0, top: pad.top, child: const StringLights(bulbs: 12)),
+      Positioned(left: 20, bottom: pad.bottom + 18, child: const IgnorePointer(child: XmasTree(height: 80))),
+      Positioned(right: 26, bottom: pad.bottom + 26, child: const IgnorePointer(child: XmasTree(height: 56))),
+      page,
+    ]);
   }
 }
