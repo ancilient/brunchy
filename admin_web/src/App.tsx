@@ -10,6 +10,7 @@ const Ads = lazy(() => import('./pages/Ads'))
 const Audit = lazy(() => import('./pages/Audit'))
 const Bills = lazy(() => import('./pages/Bills'))
 const Canteens = lazy(() => import('./pages/Canteens'))
+const Festivals = lazy(() => import('./pages/Festivals'))
 const Menu = lazy(() => import('./pages/Menu'))
 const Notifications = lazy(() => import('./pages/Notifications'))
 const Overview = lazy(() => import('./pages/Overview'))
@@ -47,6 +48,7 @@ const router = createBrowserRouter([
       { path: 'support', element: <Need section="users"><Support /></Need> },
       { path: 'team', element: <Need section="settings"><Team /></Need> },
       { path: 'settings', element: <Need section="settings"><Settings /></Need> },
+      { path: 'festivals', element: <Need section="settings"><Festivals /></Need> },
       { path: 'system', element: <Need section="settings"><System /></Need> },
       { path: 'audit', element: <Audit /> },
       { path: '*', element: <Navigate to="/" replace /> },
