@@ -33,7 +33,7 @@ const PAGES: [string, string][] = [
   ['Orders & bills', 'Orders & bills'], ['Payments & refunds', 'Payments & refunds'], ['Vendor settlements', 'Vendor settlements'],
   ['Reports & analytics', 'Reports & analytics'], ['Canteens & stalls', 'Canteens'], ['Menu & approvals', 'Menu & approvals'],
   ['Ad slots', 'Ad slots'], ['Notifications', 'Notifications'], ['Users & vendors', 'Users & vendors'], ['Support & reviews', 'Support & reviews'],
-  ['Team & access', 'Team & access'], ['Fees & app settings', 'Fees & app settings'], ['System & security', 'System & security'], ['Audit log', 'Audit log'],
+  ['Team & access', 'Team & access'], ['Fees & app settings', 'Fees & app settings'], ['Festival themes', 'Festival themes'], ['System & security', 'System & security'], ['Audit log', 'Audit log'],
 ]
 
 test('admin: 2FA sign-in, every page opens without errors', async ({ page }) => {
@@ -275,10 +275,9 @@ test('content editor: orders access opens only the cancellations report', async 
 
 test('festival theme: end before start is refused', async ({ page }) => {
   await signIn(page, 'admin')
-  await page.getByRole('link', { name: 'Fees & app settings' }).click()
-  await page.getByRole('tab', { name: 'App switches & theme' }).click()
-  await page.getByLabel('Start (IST)').fill('2030-01-10T10:00')
-  await page.getByLabel('End (IST)').fill('2030-01-09T10:00')
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('alert')).toHaveText('The festival theme must end after it starts.')
+  await page.getByRole('link', { name: 'Festival themes' }).click()
+  await page.getByLabel('Starts (IST)').fill('2030-01-10T10:00')
+  await page.getByLabel('Ends (IST)').fill('2030-01-09T10:00')
+  await page.getByRole('button', { name: 'Save dates' }).click()
+  await expect(page.getByRole('alert')).toHaveText('The end must be after the start.')
 })

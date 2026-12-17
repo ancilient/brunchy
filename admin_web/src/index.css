@@ -154,3 +154,35 @@ body {
   .diff-old { color: var(--danger); text-decoration: line-through; }
   .diff-new { color: var(--good); }
 }
+
+/* Festival themes page: Brunchy palette (honey, brown, white) and Poppins, scoped to this page. */
+.festival-page {
+  --accent: #6b4226;
+  --accent-soft: #fff4d6;
+  --honey: #f2b630;
+  --brown: #4a3123;
+  --on-honey: #3b2a1e;
+  font-family: Poppins, system-ui, sans-serif;
+}
+:root[data-theme="dark"] .festival-page { --accent: #f2b630; --accent-soft: #3a2c12; --brown: #f2b630; --on-honey: #2b1a0e; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .festival-page { --accent: #f2b630; --accent-soft: #3a2c12; --brown: #f2b630; --on-honey: #2b1a0e; }
+}
+@layer components {
+  .festival-page .btn-primary { background: var(--honey); border-color: var(--honey); color: var(--on-honey); font-weight: 600; }
+  .festival-page .btn-primary:hover { background: color-mix(in srgb, var(--honey) 88%, black); }
+  .festival-page .btn { font-family: inherit; }
+  .fest-btn-brown { background: var(--brown); border-color: var(--brown); color: var(--surface); font-weight: 600; }
+  .fest-btn-brown:hover { background: color-mix(in srgb, var(--brown) 85%, black); }
+  .fest-now { @apply mb-5 max-w-3xl rounded-lg border p-4; background: var(--hover); border-color: var(--border); }
+  .fest-now.is-live { background: var(--accent-soft); border-color: var(--honey); }
+  .fest-eyebrow { @apply text-xs font-semibold uppercase tracking-wide; color: var(--muted); }
+  .fest-dot { @apply inline-block h-2.5 w-2.5 rounded-full; background: var(--muted); }
+  .fest-dot.is-live { background: var(--good); }
+  .fest-thumb { @apply grid h-14 w-14 shrink-0 place-items-center rounded-xl text-3xl; background: #4a3123; }
+  .fest-badge { @apply rounded-full px-3 py-1 text-xs font-semibold; }
+  .fest-badge.is-live { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+  .fest-badge.is-scheduled { background: var(--accent-soft); color: var(--accent); }
+  .fest-badge.is-ended, .fest-badge.is-off { background: var(--hover); color: var(--muted); }
+  .fest-empty { @apply rounded-lg border border-dashed p-4 text-center text-sm; border-color: var(--border); color: var(--muted); }
+}

@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bell, ClipboardList, CreditCard, History, Landmark, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, Server,
+  BarChart3, Bell, ClipboardList, CreditCard, History, Landmark, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, PartyPopper, Server,
   Settings, ShieldCheck, Store, Sun, Users, UtensilsCrossed,
 } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
@@ -33,6 +33,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   { group: 'Admin', items: [
     { to: '/team', label: 'Team & access', icon: ShieldCheck, section: 'settings' },
     { to: '/settings', label: 'Fees & app settings', icon: Settings, section: 'settings' },
+    { to: '/festivals', label: 'Festival themes', icon: PartyPopper, section: 'settings' },
     { to: '/system', label: 'System & security', icon: Server, section: 'settings' },
     { to: '/audit', label: 'Audit log', icon: History },
   ] },

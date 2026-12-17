@@ -8,7 +8,8 @@ import { ActionDialog, type ActionSpec, type Field } from '../components/Dialog'
 import { Badge, ErrorText, PageHeader, ReadOnlyNote, Tabs, useTab } from '../components/ui'
 import { api, patch, post } from '../lib/api'
 import { formatINR, formatIST, IST_OFFSET_MS } from '../lib/format'
-import { uploadCroppedImage } from '../lib/image'
+import { Link } from 'react-router'
+import { themeStatus } from '../lib/festivals'
 import type { Coupon, Paged, Settings as SettingsData } from '../lib/types'
 
 const TABS = ['fees', 'coupons', 'app', 'alerts'] as const
@@ -36,16 +37,6 @@ const ALERTS: NumField[] = [
   { key: 'adminIdleMinutes', label: 'Auto logout after idle (min)', hint: 'Panel accounts are signed out after this much inactivity.' },
 ]
 
-/** What the apps show right now for the saved festival theme. */
-function themeState(t: SettingsData['festivalTheme']) {
-  const now = Date.now()
-  if (!t.enabled) return 'off'
-  if (t.startAt && Date.parse(t.startAt) > now) return 'scheduled'
-  if (t.endAt && Date.parse(t.endAt) < now) return 'ended'
-  return 'live now'
-}
-
-/** IST datetime-local ↔ ISO helpers. */
 const toLocal = (iso: string | null) => (iso ? new Date(Date.parse(iso) + IST_OFFSET_MS).toISOString().slice(0, 16) : '')
 const fromLocal = (v: FormDataEntryValue | null) => (v ? new Date(Date.parse(`${v}:00Z`) - IST_OFFSET_MS).toISOString() : null)
 
@@ -149,22 +140,10 @@ function AppForm({ s }: { s: SettingsData }) {
   const t = s.festivalTheme
   return (
     <SettingsForm
-      toBody={async (fd) => {
-        const startAt = fromLocal(fd.get('themeStart'))
-        const endAt = fromLocal(fd.get('themeEnd'))
-        if (fd.has('themeEnabled') && (!startAt || !endAt)) throw new Error('Give the festival theme a start and an end.')
-        if (startAt && endAt && Date.parse(endAt) <= Date.parse(startAt)) throw new Error('The festival theme must end after it starts.')
-        // Same size as the featured ad banner: 1600×700 (16:7), centre crop.
-        const bannerUrl = await uploadCroppedImage(fd.get('banner') ?? undefined, 1600, 700)
-        return {
-          maintenanceMode: fd.has('maintenanceMode'), orderingPaused: fd.has('orderingPaused'), forceUpdate: fd.has('forceUpdate'),
-          minAppVersion: String(fd.get('minAppVersion')),
-          festivalTheme: {
-            enabled: fd.has('themeEnabled'), name: String(fd.get('themeName')), primaryColor: String(fd.get('themeColor')),
-            bannerUrl: bannerUrl ?? t.bannerUrl, startAt, endAt,
-          },
-        }
-      }}
+      toBody={(fd) => ({
+        maintenanceMode: fd.has('maintenanceMode'), orderingPaused: fd.has('orderingPaused'), forceUpdate: fd.has('forceUpdate'),
+        minAppVersion: String(fd.get('minAppVersion')),
+      })}
       confirm={(b) => (b.maintenanceMode && !s.maintenanceMode ? 'Maintenance mode closes the student and vendor apps for everyone. Continue?' : null)}
     >
       <h2 className="font-semibold">Global switches</h2>
@@ -179,17 +158,10 @@ function AppForm({ s }: { s: SettingsData }) {
         </label>
       </div>
       <h2 className="pt-2 font-semibold">Festival theme</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Switch name="themeEnabled" label="Use the festival theme" hint="Applies only between the start and end below." value={t.enabled} />
-        <label className="field"><span>Theme name</span><input name="themeName" defaultValue={t.name} required /></label>
-        <label className="field"><span>Primary colour</span><input name="themeColor" type="color" defaultValue={t.primaryColor} /></label>
-        <label className="field"><span>Banner image (cropped to 16:7 from the centre)</span><input name="banner" type="file" accept="image/*" />{t.bannerUrl && <img src={t.bannerUrl} alt="Current festival banner" className="mt-1 h-16 w-auto rounded" />}</label>
-        <label className="field"><span>Start (IST)</span><input name="themeStart" type="datetime-local" defaultValue={toLocal(t.startAt)} /></label>
-        <label className="field"><span>End (IST)</span><input name="themeEnd" type="datetime-local" defaultValue={toLocal(t.endAt)} /></label>
-      </div>
-      <div className="rounded-md p-3 text-sm" style={{ background: `color-mix(in srgb, ${t.primaryColor} 18%, var(--surface))`, borderLeft: `4px solid ${t.primaryColor}` }}>
-        Saved theme: <strong>{t.name}</strong> · {themeState(t)}{t.enabled && ` · ${t.startAt ? formatIST(t.startAt) : 'now'} – ${t.endAt ? formatIST(t.endAt) : 'no end'}`}
-      </div>
+      <p className="text-sm text-[var(--muted)]">
+        {t.enabled ? `${t.name} is ${themeStatus(t)}${t.startAt ? ` from ${formatIST(t.startAt)}` : ''}${t.endAt ? ` to ${formatIST(t.endAt)}` : ''}.` : 'No festival theme is on.'}{' '}
+        Turn themes on and off on <Link to="/festivals" className="link">Festival themes</Link>.
+      </p>
       <p className="text-xs text-[var(--muted)]">Delivery, Brunchy Pass, promotions and the cash booking fee are planned for later (PDF 11) and not built yet.</p>
     </SettingsForm>
   )
