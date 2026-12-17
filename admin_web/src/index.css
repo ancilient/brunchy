@@ -1,0 +1,156 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --border: #e4e4e0;
+  --hover: #f1f1ee;
+  --text: #1c1c1a;
+  --muted: #5f5f5a;
+  --accent: #c2410c;
+  --accent-soft: #fff1e8;
+  --good: #15803d;
+  --danger: #b91c1c;
+  --warn: #b45309;
+  --warn-soft: #fef3c7;
+  --info: #1d4ed8;
+  --on-accent: #ffffff;
+  --series-2: #0f766e;
+  --series-3: #6d28d9;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141413;
+    --surface: #1d1d1b;
+    --border: #33332f;
+    --hover: #262624;
+    --text: #ecece8;
+    --muted: #a3a39c;
+    --accent: #fb923c;
+    --accent-soft: #3a2416;
+    --good: #4ade80;
+    --danger: #f87171;
+    --warn: #fbbf24;
+    --warn-soft: #3a2f12;
+    --info: #93c5fd;
+    --on-accent: #1c1007;
+    --series-2: #2dd4bf;
+    --series-3: #c4b5fd;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #141413;
+  --surface: #1d1d1b;
+  --border: #33332f;
+  --hover: #262624;
+  --text: #ecece8;
+  --muted: #a3a39c;
+  --accent: #fb923c;
+  --accent-soft: #3a2416;
+  --good: #4ade80;
+  --danger: #f87171;
+  --warn: #fbbf24;
+  --warn-soft: #3a2f12;
+  --info: #93c5fd;
+  --on-accent: #1c1007;
+  --series-2: #2dd4bf;
+  --series-3: #c4b5fd;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .card {
+    @apply rounded-lg border p-4;
+    background: var(--surface);
+    border-color: var(--border);
+  }
+  .card-title {
+    @apply mb-3 text-sm font-semibold;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm;
+    border-color: var(--border);
+    background: var(--surface);
+    cursor: pointer;
+  }
+  .btn:hover { background: var(--hover); }
+  .field {
+    @apply flex flex-col gap-1 text-xs;
+    color: var(--muted);
+  }
+  .field select, .field input {
+    @apply rounded-md border px-2 py-1.5 text-sm;
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .table { @apply w-full text-sm; }
+  .table th { @apply py-2 text-left text-xs font-medium; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .table td { @apply py-2; border-bottom: 1px solid var(--border); }
+  .badge { @apply inline-block rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap capitalize; }
+  .tone-good { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+  .tone-warn { background: var(--warn-soft); color: var(--warn); }
+  .tone-bad { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .tone-info { background: color-mix(in srgb, var(--info) 14%, transparent); color: var(--info); }
+  .tone-neutral { background: var(--hover); color: var(--muted); }
+
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-sm { @apply px-2 py-1 text-xs; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn-primary:hover { background: color-mix(in srgb, var(--accent) 88%, black); }
+  .btn-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
+  .btn-danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+  .icon-btn { @apply inline-flex items-center justify-center rounded-md p-1.5; color: var(--muted); cursor: pointer; }
+  .icon-btn:hover { background: var(--hover); color: var(--text); }
+  .icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+  .field textarea {
+    @apply rounded-md border px-2 py-1.5 text-sm;
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .field small { color: var(--muted); }
+  .table th, .table td { @apply px-3; }
+  .table th { white-space: nowrap; }
+  .table tr.clickable { cursor: pointer; }
+  .table tr.clickable:hover td { background: var(--hover); }
+
+  .modal {
+    @apply m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl border p-6 shadow-xl;
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  .drawer {
+    @apply mr-0 ml-auto h-dvh max-h-dvh w-[min(40rem,100vw)] border-l p-0 shadow-xl;
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+
+  .heatmap { border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+  .heatmap th { @apply px-1 font-medium; color: var(--muted); }
+  .heatmap td { @apply h-9 w-12 rounded text-center tabular-nums; }
+  .json { @apply mt-1 overflow-x-auto rounded-md p-3 text-xs; background: var(--hover); }
+  .diff-old { color: var(--danger); text-decoration: line-through; }
+  .diff-new { color: var(--good); }
+}
