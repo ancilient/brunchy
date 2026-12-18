@@ -168,6 +168,8 @@ class AppState extends ChangeNotifier {
       currentUser = userFromApi(me['user'] as Map<String, dynamic>);
       freeOrdersLeft = (me['freeOrdersLeft'] as num?)?.toInt() ?? 0;
       _prefs.setString(_userKey, jsonEncode(currentUser.toJson()));
+      // /me only has the college id: the canteen switch shows the college's name.
+      if (currentUser.collegeId != null && college == null) await findColleges();
     } on ApiException catch (_) {
       // offline: keep the saved profile
     }

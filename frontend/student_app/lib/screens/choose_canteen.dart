@@ -1,5 +1,5 @@
-// Screen 06: one-time setup after login. The student confirms their college (filled in from the login email when
-// the server knows the domain) and picks Canteen food or Mom's Kitchen. Home opens on that choice, and its small
+// Screen 06: one-time setup after login. The student picks their college (search or nearest) and Canteen food or
+// Mom's Kitchen. Home opens on that choice, and its small
 // canteen button switches canteen later.
 import 'package:flutter/material.dart';
 
@@ -18,8 +18,6 @@ class ChooseCanteenScreen extends StatefulWidget {
 
 class _ChooseCanteenScreenState extends State<ChooseCanteenScreen> {
   String _choice = 'canteen';
-  /// The student picked the college on this screen, so the "picked from your login" note no longer applies.
-  bool _pickedHere = false;
 
   @override
   void initState() {
@@ -44,7 +42,6 @@ class _ChooseCanteenScreenState extends State<ChooseCanteenScreen> {
     if (picked == null || !mounted) return;
     try {
       await s.chooseCollege(picked);
-      setState(() => _pickedHere = true);
     } on ApiException catch (e) {
       if (mounted) showAlert(context, e.message);
     }
@@ -64,7 +61,6 @@ class _ChooseCanteenScreenState extends State<ChooseCanteenScreen> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final hasCollege = s.currentUser.collegeId != null;
-    final domain = s.currentUser.phone.contains('@') ? s.currentUser.phone.split('@').last : null;
     return ColoredBox(
       color: C.ivory,
       child: Column(children: [
@@ -82,14 +78,6 @@ class _ChooseCanteenScreenState extends State<ChooseCanteenScreen> {
                   txt('Two quick picks. You can change both later.', 12, color: C.slate500),
                   _question('1 · YOUR COLLEGE'),
                   _collegeField(hasCollege ? (s.college?.name ?? 'Your college') : null),
-                  if (hasCollege && !_pickedHere && domain != null) ...[
-                    const SizedBox(height: 8),
-                    Row(children: [
-                      const LIcon('Check', size: 13, color: C.emerald600, strokeWidth: 2.4),
-                      const SizedBox(width: 5),
-                      Expanded(child: txt('Picked from your @$domain login', 11, color: C.slate500, maxLines: 1)),
-                    ]),
-                  ],
                   _question('2 · WHAT DO YOU WANT TO EAT?'),
                   IntrinsicHeight(
                     child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
