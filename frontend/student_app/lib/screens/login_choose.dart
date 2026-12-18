@@ -71,7 +71,7 @@ class LoginScreenState extends State<LoginScreen> {
   void _google() {
     final clientId = _options?.googleClientId;
     if (_options?.google != true || clientId == null) {
-      showAlert(context, 'Google sign-in is not set up on the server yet. Use the development login for now.');
+      showAlert(context, 'Google sign-in is not set up on the server yet.');
       return;
     }
     _run(() => AppScope.read(context).signInWithGoogle(clientId));
@@ -124,7 +124,6 @@ class LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final o = _options;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
@@ -171,21 +170,6 @@ class LoginScreenState extends State<LoginScreen> {
                 txt('Use your college or personal Google account. Free, no SMS needed.', 11, color: C.slate500, align: TextAlign.center),
                 const SizedBox(height: 12),
                 _termsLine(),
-                if (o?.devLogin == true) ...[
-                  const SizedBox(height: 20),
-                  Tap(
-                    onTap: _busy ? null : () => _run(() => AppScope.read(context).devLogin()),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: C.amber50, borderRadius: BorderRadius.circular(16)),
-                      child: Column(children: [
-                        txt('Continue as Demo Student', 12, w: w7, color: C.amber800, align: TextAlign.center),
-                        const SizedBox(height: 2),
-                        txt('(Development server only)', 10, color: C.amber700, align: TextAlign.center),
-                      ]),
-                    ),
-                  ),
-                ],
               ],
               const SizedBox(height: 24),
               Container(
