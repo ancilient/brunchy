@@ -16,6 +16,7 @@ import '../api/realtime.dart';
 import '../notifications/push_service.dart';
 import '../payments/razorpay_checkout.dart';
 import '../ui/festive.dart' show christmasThemeLive;
+import 'app_update.dart';
 import 'menu_data.dart';
 import 'models.dart';
 
@@ -74,6 +75,10 @@ class AppState extends ChangeNotifier {
   /// between its start and end dates, so it disappears by itself. Only the look changes; its colour is ignored
   /// (the app keeps its own palette). `--dart-define=FESTIVE_THEME=christmas` previews it in a debug build.
   String? festivalThemeName;
+
+  /// Newer app version on the Play Store (banner) or a forced update (GET /app-config).
+  late final update = AppUpdate(_prefs);
+
   bool get christmasTheme =>
       christmasThemeLive(_forcedFestive.isNotEmpty ? _forcedFestive : festivalThemeName, DateTime.now());
 
@@ -183,6 +188,7 @@ class AppState extends ChangeNotifier {
       platformFeePercent = (fees['platformPercent'] as num?)?.toDouble() ?? platformFeePercent;
       convenienceFeePercent = (fees['conveniencePercent'] as num?)?.toDouble() ?? convenienceFeePercent;
       freeOrdersPerStudent = (fees['freeOrdersPerStudent'] as num?)?.toInt() ?? freeOrdersPerStudent;
+      unawaited(update.applyConfig(r));
       final festival = r['festivalTheme'];
       final name = festival is Map ? festival['name'] as String? : null;
       if (name != festivalThemeName) {
@@ -444,6 +450,7 @@ class AppState extends ChangeNotifier {
   /// Back in the foreground: reconnect. On connect the catch-up reloads orders and the inbox, so an order
   /// accepted or marked Ready meanwhile shows its new status straight away.
   void onAppResumed() {
+    unawaited(loadAppConfig()); // picks up a force update while the app was left open
     if (!currentUser.isLoggedIn) return;
     _realtime.connect();
     unawaited(refreshOrders());

@@ -30,6 +30,9 @@ export function defaultSettings() {
     orderingPaused: false,
     forceUpdate: false,
     minAppVersion: '1.0.0',
+    /** Newest version on the Play Store. Older apps show a dismissible "Update" banner on Home. */
+    latestAppVersion: '1.0.0',
+    updateMessage: '',
     festivalTheme: { enabled: false, name: 'Festival', primaryColor: '#FF6332', bannerUrl: null as string | null, startAt: null as string | null, endAt: null as string | null },
     adFallback: { featured: 'default', square1: 'default', square2: 'default' } as Record<'featured' | 'square1' | 'square2', 'admob' | 'default'>,
     adminIdleMinutes: 30,
@@ -70,6 +73,8 @@ export const settingsPatch = z
     orderingPaused: z.boolean(),
     forceUpdate: z.boolean(),
     minAppVersion: z.string().regex(/^\d+\.\d+\.\d+$/, 'Minimum app version looks like 1.4.0'),
+    latestAppVersion: z.string().regex(/^\d+\.\d+\.\d+$/, 'Latest app version looks like 1.4.0'),
+    updateMessage: z.string().trim().max(160),
     festivalTheme: z
       .object({
         enabled: z.boolean(),

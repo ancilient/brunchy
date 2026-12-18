@@ -120,6 +120,7 @@ export interface Settings {
   alertPausedStallMinutes: number; alertPaymentFailurePct: number; alertVendorOfflineMinutes: number
   allowedEmailDomains: string[]
   maintenanceMode: boolean; orderingPaused: boolean; forceUpdate: boolean; minAppVersion: string
+  latestAppVersion: string; updateMessage: string
   festivalTheme: FestivalTheme; adFallback: Record<AdSlot, 'admob' | 'default'>
   adminIdleMinutes: number; rateLimitPerMinute: number; testMode: boolean
 }

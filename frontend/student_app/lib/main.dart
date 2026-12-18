@@ -15,6 +15,7 @@ import 'notifications/inbox_sheet.dart';
 import 'notifications/notification_tap.dart';
 import 'notifications/push_service.dart';
 import 'screens/splash_header.dart';
+import 'screens/update.dart';
 import 'state/app_scope.dart';
 import 'state/app_state.dart';
 import 'state/models.dart';
@@ -332,6 +333,12 @@ class _StudentAppShellState extends State<StudentAppShell> {
             ),
           if (_welcome && s.currentUser.isLoggedIn)
             Positioned.fill(child: LoginSuccessScreen(name: s.currentUser.name, onContinue: () => setState(() => _welcome = false))),
+          Positioned.fill(
+            child: ListenableBuilder(
+              listenable: s.update,
+              builder: (_, __) => s.update.mustUpdate ? ForceUpdateScreen(update: s.update) : const SizedBox.shrink(),
+            ),
+          ),
           if (_showSplash) Positioned.fill(child: SplashLogo(onFinish: () => setState(() => _showSplash = false))),
           if (_replaySplash) Positioned.fill(child: SplashLogo(onFinish: () => setState(() => _replaySplash = false))),
         ]),
