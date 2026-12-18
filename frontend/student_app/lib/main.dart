@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'screens/cart.dart';
 import 'screens/home.dart';
 import 'screens/login_choose.dart';
+import 'screens/choose_canteen.dart';
 import 'screens/modals.dart';
 import 'screens/orders_profile.dart';
 import 'notifications/inbox_sheet.dart';

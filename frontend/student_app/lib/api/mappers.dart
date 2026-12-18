@@ -15,6 +15,30 @@ Canteen canteenFromApi(Map<String, dynamic> j, {int distanceMeters = 0}) => Cant
       // "open" only while the canteen actually takes orders (hours and last-order time included).
       status: (j['takingOrders'] as bool? ?? false) ? 'open' : 'closed',
       distanceMeters: distanceMeters,
+      collegeId: j['collegeId'] == null ? null : _id(j['collegeId']),
+      location: (j['location'] as String?) ?? '',
+    );
+
+College collegeFromApi(Map<String, dynamic> j) => College(
+      id: _id(j['id']),
+      name: j['name'] as String,
+      city: (j['city'] as String?) ?? '',
+      canteenCount: (j['canteenCount'] as num?)?.toInt() ?? 0,
+      latitude: (j['latitude'] as num?)?.toDouble(),
+      longitude: (j['longitude'] as num?)?.toDouble(),
+      distanceMeters: (j['distanceMeters'] as num?)?.toInt(),
+    );
+
+DeliveryAddress addressFromApi(Map<String, dynamic> j) => DeliveryAddress(
+      id: _id(j['id']),
+      label: j['label'] as String,
+      house: j['house'] as String,
+      street: j['street'] as String,
+      landmark: j['landmark'] as String?,
+      city: j['city'] as String,
+      pincode: j['pincode'] as String,
+      latitude: _num(j['latitude']),
+      longitude: _num(j['longitude']),
     );
 
 Stall stallFromApi(Map<String, dynamic> j, int canteenId) => Stall(
@@ -132,4 +156,5 @@ UserProfile userFromApi(Map<String, dynamic> j) => UserProfile(
       registerNo: (j['registerNo'] as String?) ?? '',
       isLoggedIn: true,
       promoNotificationsEnabled: (j['promoNotificationsEnabled'] as bool?) ?? true,
+      collegeId: j['collegeId'] == null ? null : _id(j['collegeId']),
     );

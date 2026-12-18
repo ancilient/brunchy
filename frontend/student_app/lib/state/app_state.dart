@@ -455,6 +455,8 @@ class AppState extends ChangeNotifier {
     unawaited(api.clearSession());
     _prefs.remove(_userKey);
     currentUser = _loggedOut;
+    college = null;
+    addresses = [];
     cart = [];
     orders = [];
     _stopHold();
@@ -465,6 +467,59 @@ class AppState extends ChangeNotifier {
   void setSelectedCanteenId(int id) {
     selectedCanteenId = id;
     _changed();
+  }
+
+  // ---------------------------------------------------------------- college and Mom's Kitchen address (screen 06)
+
+  /// The student's college, once its name is known (after [findColleges] or [chooseCollege]).
+  College? college;
+  List<DeliveryAddress> addresses = [];
+
+  /// Canteens of the student's college. The bundled offline menu has no college, so it always shows.
+  List<Canteen> get collegeCanteens {
+    final id = currentUser.collegeId;
+    if (id == null) return const [];
+    return canteens.where((c) => c.collegeId == null || c.collegeId == id).toList();
+  }
+
+  /// Colleges on Brunchy, nearest first when [lat]/[lng] are given. Also fills in [college] if it is in the list.
+  Future<List<College>> findColleges({String? query, double? lat, double? lng}) async {
+    final params = {
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+      if (lat != null && lng != null) ...{'lat': '$lat', 'lng': '$lng'},
+    };
+    final r = await api.get(Uri(path: '/colleges', queryParameters: params.isEmpty ? null : params).toString());
+    final list = (r['colleges'] as List).map((c) => collegeFromApi(c as Map<String, dynamic>)).toList();
+    final mine = list.where((c) => c.id == currentUser.collegeId);
+    if (college == null && mine.isNotEmpty) {
+      college = mine.first;
+      _changed();
+    }
+    return list;
+  }
+
+  Future<void> chooseCollege(College c) async {
+    await api.put('/me/college', {'collegeId': c.id});
+    college = c;
+    currentUser = currentUser.copyWith(collegeId: c.id);
+    _prefs.setString(_userKey, jsonEncode(currentUser.toJson()));
+    final first = collegeCanteens;
+    if (first.isNotEmpty && !first.any((k) => k.id == selectedCanteenId)) selectedCanteenId = first.first.id;
+    _changed();
+  }
+
+  Future<void> loadAddresses() async {
+    final r = await api.get('/me/addresses');
+    addresses = (r['addresses'] as List).map((a) => addressFromApi(a as Map<String, dynamic>)).toList();
+    _changed();
+  }
+
+  Future<DeliveryAddress> saveAddress(DeliveryAddress a) async {
+    final r = a.id == null ? await api.post('/me/addresses', a.toApi()) : await api.patch('/me/addresses/${a.id}', a.toApi());
+    final saved = addressFromApi(r['address'] as Map<String, dynamic>);
+    addresses = [saved, ...addresses.where((x) => x.id != saved.id)];
+    _changed();
+    return saved;
   }
 
   void setPickupSlot(String slot) {

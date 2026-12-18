@@ -327,7 +327,7 @@ class CanteenPicker extends StatelessWidget {
                       txt('Sorted nearest', 12, w: w6, color: C.indigo600),
                     ]),
                   ),
-                  for (final c in s.canteens) ...[
+                  for (final c in (s.collegeCanteens.isEmpty ? s.canteens : s.collegeCanteens)) ...[
                     const SizedBox(height: 12),
                     Builder(builder: (context) {
                       final selected = s.selectedCanteenId == c.id;
