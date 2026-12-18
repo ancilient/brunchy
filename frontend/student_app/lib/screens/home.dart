@@ -14,6 +14,7 @@ import '../ui/motion.dart';
 import '../ui/playful.dart';
 import '../ui/states.dart';
 import '../ui/theme.dart';
+import 'how_it_works.dart';
 
 /// Soft warm shadow for the white cards (the mockup's `shadow-soft`).
 List<BoxShadow> get _softShadow => [
@@ -97,6 +98,10 @@ class _StudentHomeState extends State<StudentHome> {
     super.initState();
     _clock = Timer.periodic(const Duration(seconds: 15), (_) => setState(() => _now = DateTime.now()));
     _search.addListener(() => setState(() {}));
+    // Let Home settle on screen before the first-time guide slides up.
+    Future.delayed(const Duration(milliseconds: 700), () {
+      if (mounted) showGuideOnce(context, Guide.canteen);
+    });
   }
 
   @override
@@ -241,10 +246,13 @@ class _StudentHomeState extends State<StudentHome> {
     final active = _service == i;
     final xmas = isChristmas(context);
     return Tap(
-      onTap: () => setState(() {
-        _service = i;
-        if (i != 0) _search.clear();
-      }),
+      onTap: () {
+        setState(() {
+          _service = i;
+          if (i != 0) _search.clear();
+        });
+        if (i == 1) showGuideOnce(context, Guide.momsKitchen);
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,

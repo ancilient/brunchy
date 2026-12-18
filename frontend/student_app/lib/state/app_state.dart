@@ -22,6 +22,7 @@ import 'models.dart';
 const _stateKey = 'brunchy_state_v2'; // cart and choices (v1 was the offline demo)
 const _userKey = 'brunchy_user_v2';
 const _menuCacheKey = 'brunchy_menu_cache_v1';
+const _guidesSeenKey = 'brunchy_guides_seen_v1';
 const _forcedFestive = String.fromEnvironment('FESTIVE_THEME');
 
 final _loggedOut = UserProfile(userId: 0, name: '', phone: '', registerNo: '', isLoggedIn: false);
@@ -465,6 +466,14 @@ class AppState extends ChangeNotifier {
   void setSelectedCanteenId(int id) {
     selectedCanteenId = id;
     _changed();
+  }
+
+  /// "How it works" guides already shown on this phone, so each one pops up only once.
+  bool hasSeenGuide(String name) => _prefs.getStringList(_guidesSeenKey)?.contains(name) ?? false;
+
+  void markGuideSeen(String name) {
+    final seen = _prefs.getStringList(_guidesSeenKey) ?? [];
+    if (!seen.contains(name)) _prefs.setStringList(_guidesSeenKey, [...seen, name]);
   }
 
   void setPickupSlot(String slot) {
