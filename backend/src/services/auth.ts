@@ -7,7 +7,6 @@ import { type AuthUser, type Role, signAccessToken } from '../middleware/auth.js
 import { hitRateLimit } from '../middleware/rateLimit.js';
 import { idStr } from '../util.js';
 import { audit } from './audit.js';
-import { collegeIdForEmail } from './colleges.js';
 import { getSettings } from './settings.js';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -168,14 +167,6 @@ export async function signInWithGoogle(idToken: string, app: AppKind, meta: Logi
       await exec(pool, 'UPDATE users SET google_sub = ?, email = ? WHERE user_id = ?', [g.sub, g.email, user.user_id]);
       user = (await findUserById(user.user_id))!;
     }
-    // Students who signed up before colleges had email domains get theirs filled in on their next sign-in.
-    if (user.role === 'student' && !user.college_id) {
-      const collegeId = await collegeIdForEmail(pool, g.email);
-      if (collegeId) {
-        await exec(pool, 'UPDATE users SET college_id = ? WHERE user_id = ?', [collegeId, user.user_id]);
-        user = (await findUserById(user.user_id))!;
-      }
-    }
     await recordLogin(user.user_id, app, meta, true);
     return issueTokens(user);
   }
@@ -191,13 +182,7 @@ export async function signInWithGoogle(idToken: string, app: AppKind, meta: Logi
     throw forbidden('EMAIL_DOMAIN_NOT_ALLOWED', `Please sign in with your university email (${domains.map((d) => '@' + d).join(', ')}).`);
   }
   try {
-    const collegeId = await collegeIdForEmail(pool, g.email);
-    const r = await exec(pool, "INSERT INTO users (name, email, google_sub, role, college_id) VALUES (?, ?, ?, 'student', ?)", [
-      g.name,
-      g.email,
-      g.sub,
-      collegeId,
-    ]);
+    const r = await exec(pool, "INSERT INTO users (name, email, google_sub, role) VALUES (?, ?, ?, 'student')", [g.name, g.email, g.sub]);
     await recordLogin(r.insertId, app, meta, true);
     return issueTokens((await findUserById(r.insertId))!);
   } catch (err) {

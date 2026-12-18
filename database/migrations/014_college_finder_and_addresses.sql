@@ -1,13 +1,11 @@
--- Student app screen 06: find the student's college (login email domain, nearest by GPS, or search), then show only
+-- Student app screen 06: the student picks their college (search or nearest by GPS), then sees only
 -- that college's canteens. Mom's Kitchen delivers, so students can save delivery addresses; canteens stay pickup only.
 
 ALTER TABLE colleges
   ADD COLUMN city         VARCHAR(80)  NOT NULL DEFAULT '' AFTER college_name,
-  ADD COLUMN email_domain VARCHAR(100) NULL AFTER city,          -- e.g. sathyabama.ac.in; picks the college at sign-in
-  ADD COLUMN latitude     DECIMAL(9,6) NULL AFTER email_domain,
+  ADD COLUMN latitude     DECIMAL(9,6) NULL AFTER city,
   ADD COLUMN longitude    DECIMAL(9,6) NULL AFTER latitude,
-  ADD COLUMN is_active    BOOLEAN NOT NULL DEFAULT TRUE,
-  ADD UNIQUE KEY uq_colleges_email_domain (email_domain);
+  ADD COLUMN is_active    BOOLEAN NOT NULL DEFAULT TRUE;
 
 ALTER TABLE users
   ADD COLUMN college_id INT NULL AFTER canteen_id,                -- students: the college they eat at

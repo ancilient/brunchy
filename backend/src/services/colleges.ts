@@ -1,4 +1,4 @@
-import { type Db, exec, one, pool, rows } from '../db/pool.js';
+import { exec, one, pool, rows } from '../db/pool.js';
 import { notFound } from '../errors.js';
 
 interface CollegeRow {
@@ -57,14 +57,6 @@ export async function listColleges(opts: { search?: string; near?: Position } = 
     params,
   );
   return { colleges: list.map(serializeCollege) };
-}
-
-/** The college whose email domain matches this address, if any (sathyabama.ac.in for name@sathyabama.ac.in). */
-export async function collegeIdForEmail(db: Db, email: string | null) {
-  const domain = email?.split('@')[1]?.toLowerCase();
-  if (!domain) return null;
-  const row = await one<{ college_id: number }>(db, 'SELECT college_id FROM colleges WHERE email_domain = ? AND is_active = TRUE', [domain]);
-  return row?.college_id ?? null;
 }
 
 export async function setStudentCollege(userId: number, collegeId: number) {

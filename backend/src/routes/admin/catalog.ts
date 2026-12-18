@@ -215,17 +215,15 @@ const toCollege = (c: Row) => ({
   id: c.college_id,
   name: c.college_name,
   city: c.city,
-  emailDomain: c.email_domain,
   latitude: c.latitude === null ? null : Number(c.latitude),
   longitude: c.longitude === null ? null : Number(c.longitude),
   active: Boolean(c.is_active),
 });
 
-// The student app picks a college by the login email's domain and by distance, so both are optional but worth filling.
+// The student app can find the nearest college, so the location is optional but worth filling.
 const collegeFields = z.object({
   name: z.string().trim().min(2).max(150),
   city: z.string().trim().max(80).default(''),
-  emailDomain: z.string().trim().toLowerCase().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, 'Domains look like college.ac.in').nullable().optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
   active: z.boolean().default(true),
@@ -235,7 +233,6 @@ function collegeColumns(b: Partial<z.infer<typeof collegeFields>>) {
   const map: Record<string, [string, unknown]> = {
     name: ['college_name', b.name],
     city: ['city', b.city],
-    emailDomain: ['email_domain', b.emailDomain],
     latitude: ['latitude', b.latitude],
     longitude: ['longitude', b.longitude],
     active: ['is_active', b.active],
@@ -244,7 +241,7 @@ function collegeColumns(b: Partial<z.infer<typeof collegeFields>>) {
 }
 
 const collegeTaken = (err: unknown) =>
-  isDuplicateKey(err) ? conflict('exists', 'Another college already has this name or email domain.') : err;
+  isDuplicateKey(err) ? conflict('exists', 'Another college already has this name.') : err;
 
 catalogRouter.get('/admin/colleges', async (_req, res) => {
   const list = await rows(pool, 'SELECT * FROM colleges ORDER BY college_name');

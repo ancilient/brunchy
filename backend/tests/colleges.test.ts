@@ -4,15 +4,14 @@ import { type GoogleIdentity, setGoogleVerifierForTests } from '../src/services/
 import { api, closeAll, createStudent, resetDb, startServer, studentToken, tokenFor } from './helpers.js';
 
 /**
- * Screen 06: the student's college is picked from the login email, by distance or by search, and only its canteens
- * are listed. Mom's Kitchen addresses belong to one student each. Seed: college 1 (campus.example.edu, Bengaluru)
+ * Screen 06: the student picks their college by distance or by search, and only its canteens are listed.
+ * Mom's Kitchen addresses belong to one student each. Seed: college 1 (Bengaluru)
  * owns canteens 1 and 2; user 9 = admin.
  */
 let server: Awaited<ReturnType<typeof startServer>>;
 let client: ReturnType<typeof api>;
 
 const identities: Record<string, GoogleIdentity> = {
-  'token-campus-student': { sub: 'g-c1', email: 'ravi@campus.example.edu', emailVerified: true, name: 'Ravi' },
   'token-gmail-student': { sub: 'g-c2', email: 'meena@gmail.com', emailVerified: true, name: 'Meena' },
 };
 const google = (token: string) => client.post('/auth/google', { idToken: 'x'.repeat(20) + token, app: 'student' });
@@ -46,22 +45,10 @@ afterAll(async () => {
 });
 
 describe('finding the college', () => {
-  it('picks the college from the login email domain', async () => {
-    const r = await google('token-campus-student');
-    expect(r.status).toBe(200);
-    expect(r.body.user.collegeId).toBe('1');
-  });
-
-  it('leaves the college empty for an email no college owns', async () => {
+  it('starts a new student with no college', async () => {
     const r = await google('token-gmail-student');
     expect(r.status).toBe(200);
     expect(r.body.user.collegeId).toBeNull();
-  });
-
-  it('fills in the college on the next sign-in once the domain is added', async () => {
-    await exec(pool, "UPDATE users SET college_id = NULL WHERE email = 'ravi@campus.example.edu'");
-    const r = await google('token-campus-student');
-    expect(r.body.user.collegeId).toBe('1');
   });
 
   it('lists colleges nearest first, with their canteen count', async () => {
@@ -95,12 +82,10 @@ describe('finding the college', () => {
     expect((await client.get('/canteens?collegeId=abc', studentToken(id))).status).toBe(400);
   });
 
-  it('lets the admin set a college email domain and location', async () => {
-    const r = await client.patch('/admin/colleges/1', { emailDomain: 'Sathyabama.ac.in', city: 'Chennai', latitude: 12.873, longitude: 80.2219 }, admin());
+  it('lets the admin set a college city and location', async () => {
+    const r = await client.patch('/admin/colleges/1', { city: 'Chennai', latitude: 12.873, longitude: 80.2219 }, admin());
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ emailDomain: 'sathyabama.ac.in', city: 'Chennai', latitude: 12.873 });
-    const clash = await client.post('/admin/colleges', { name: 'Copy', emailDomain: 'sathyabama.ac.in' }, admin());
-    expect(clash.status).toBe(409);
+    expect(r.body).toMatchObject({ city: 'Chennai', latitude: 12.873, longitude: 80.2219 });
   });
 });
 
