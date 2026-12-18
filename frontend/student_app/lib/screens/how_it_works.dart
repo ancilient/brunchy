@@ -61,7 +61,7 @@ class _GuideSheetState extends State<_GuideSheet> {
     }
     final free = AppScope.read(context).freeOrdersPerStudent;
     return [
-      const _Step('Pick food', 'Order from any stall', 'Pick a stall and add what you like to the cart. No standing in the queue.', _FoodArt()),
+      const _Step('Pick food', 'Order from any stall', 'Pick a stall and add what you like. Switch canteen anytime from the pin at the top.', _FoodArt()),
       _Step('Pay in app', 'Pay in the app',
           free > 0 ? 'Pay by UPI or card. Your first $free orders have no extra fees.' : 'Pay by UPI or card, right in the app.', const _PayArt()),
       const _Step('Show code', 'Show your code, grab your food',
@@ -80,7 +80,7 @@ class _GuideSheetState extends State<_GuideSheet> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: C.tan, borderRadius: BorderRadius.circular(2)))),
+          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: C.hairline, borderRadius: BorderRadius.circular(2)))),
           const SizedBox(height: 14),
           Row(children: [
             Image.asset(icon, width: 26, height: 26),
@@ -91,8 +91,8 @@ class _GuideSheetState extends State<_GuideSheet> {
               onTap: () => Navigator.pop(context),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: C.slate50, borderRadius: BorderRadius.circular(99)),
-                child: txt('Skip', 13, w: w6, color: C.slate500),
+                decoration: BoxDecoration(color: C.ivory, borderRadius: BorderRadius.circular(99), border: Border.all(color: C.hairline)),
+                child: txt('Skip', 13, w: w6, color: C.cocoa),
               ),
             ),
           ]),
@@ -119,16 +119,20 @@ class _GuideSheetState extends State<_GuideSheet> {
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 width: i == _at ? 22 : 7,
                 height: 7,
-                decoration: BoxDecoration(color: i == _at ? C.espresso : C.tan, borderRadius: BorderRadius.circular(9)),
+                decoration: BoxDecoration(color: i == _at ? C.roast : C.hairline, borderRadius: BorderRadius.circular(9)),
               ),
           ]),
           const SizedBox(height: 18),
-          GradientButton(
-            padding: const EdgeInsets.symmetric(vertical: 15),
+          Tap(
             onTap: last
                 ? () => Navigator.pop(context)
                 : () => _pages.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic),
-            child: txt(last ? (widget.guide == Guide.canteen ? "Got it, let's eat" : 'Got it') : 'Next', 15, w: w7, color: C.espresso),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(color: C.roast, borderRadius: BorderRadius.circular(18)),
+              alignment: Alignment.center,
+              child: txt(last ? (widget.guide == Guide.canteen ? "Got it, let's eat" : 'Got it') : 'Next', 15, w: w6, color: C.goldTint),
+            ),
           ),
         ]),
       ),
@@ -140,11 +144,11 @@ class _GuideSheetState extends State<_GuideSheet> {
           height: 170,
           width: double.infinity,
           clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(color: C.cream, borderRadius: BorderRadius.circular(24)),
+          decoration: BoxDecoration(color: C.goldTint, borderRadius: BorderRadius.circular(24)),
           child: step.art,
         ),
         const SizedBox(height: 18),
-        txt(step.title, 21, w: w7, font: F.display, spacing: -0.3),
+        txt(step.title, 21, w: w6, color: C.slate900, spacing: -0.4),
         const SizedBox(height: 6),
         txt(step.line, 13.5, color: C.cocoa, height: 1.5),
       ]);
@@ -152,9 +156,13 @@ class _GuideSheetState extends State<_GuideSheet> {
   Widget _chip(int i, String label) => AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(color: i == _at ? C.honeyLight : C.slate50, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(
+          color: i == _at ? C.goldTint : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: i == _at ? C.gold : C.hairline),
+        ),
         child: Column(children: [
-          txt('${i + 1}', 12, w: w7, color: C.espresso),
+          txt('${i + 1}', 12, w: w7, color: i == _at ? C.goldDeep : C.slate500),
           txt(label, 11, w: w6, color: C.cocoa, maxLines: 1),
         ]),
       );
@@ -252,8 +260,8 @@ class _AddressArt extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: C.honeyLight, borderRadius: BorderRadius.circular(12)),
-              child: const Center(child: LIcon('MapPin', size: 20, color: C.espresso)),
+              decoration: BoxDecoration(color: C.goldTint, borderRadius: BorderRadius.circular(12)),
+              child: const Center(child: LIcon('MapPin', size: 20, color: C.goldDeep)),
             ),
             const SizedBox(width: 12),
             Expanded(

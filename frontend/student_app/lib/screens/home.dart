@@ -100,7 +100,8 @@ class _StudentHomeState extends State<StudentHome> {
     _search.addListener(() => setState(() {}));
     // Let Home settle on screen before the first-time guide slides up.
     Future.delayed(const Duration(milliseconds: 700), () {
-      if (mounted) showGuideOnce(context, Guide.canteen);
+      // Screen 06 can open Home on Mom's Kitchen: show the guide for the tab the student lands on.
+      if (mounted) showGuideOnce(context, _service == 1 ? Guide.momsKitchen : Guide.canteen);
     });
   }
 
