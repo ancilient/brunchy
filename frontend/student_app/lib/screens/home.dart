@@ -14,6 +14,7 @@ import '../ui/motion.dart';
 import '../ui/playful.dart';
 import '../ui/states.dart';
 import '../ui/theme.dart';
+import 'address_map.dart';
 
 /// Soft warm shadow for the white cards (the mockup's `shadow-soft`).
 List<BoxShadow> get _softShadow => [
@@ -95,6 +96,7 @@ class _StudentHomeState extends State<StudentHome> {
   @override
   void initState() {
     super.initState();
+    if (AppScope.read(context).foodChoice == 'moms_kitchen') _service = 1;
     _clock = Timer.periodic(const Duration(seconds: 15), (_) => setState(() => _now = DateTime.now()));
     _search.addListener(() => setState(() {}));
   }
@@ -284,6 +286,15 @@ class _StudentHomeState extends State<StudentHome> {
     ).withSnowCap(xmas);
   }
 
+  /// Mom's Kitchen will deliver, so it is the one place that asks for an address. Opens near the college when known.
+  Future<void> _addDeliveryAddress() async {
+    final college = AppScope.read(context).college;
+    final lat = college?.latitude, lng = college?.longitude;
+    await Navigator.of(context).push(MaterialPageRoute<bool>(
+      builder: (_) => AddressMapScreen(start: lat != null && lng != null ? (lat: lat, lng: lng) : null),
+    ));
+  }
+
   /// Mom's Kitchen and FitFuel are not open yet: a friendly coming-soon page with a way back to the canteen.
   Widget _comingSoon() {
     final (name, asset, _) = _services[_service];
@@ -328,6 +339,16 @@ class _StudentHomeState extends State<StudentHome> {
             padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
             child: txt('Back to Canteen', 14, w: w7, color: C.espresso),
           ),
+          if (_service == 1) ...[
+            const SizedBox(height: 12),
+            Tap(
+              onTap: _addDeliveryAddress,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: txt('Add your delivery address', 13, w: w6, color: C.goldDeep),
+              ),
+            ),
+          ],
         ]),
       ),
     );

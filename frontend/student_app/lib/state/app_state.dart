@@ -54,6 +54,8 @@ class AppState extends ChangeNotifier {
   List<CartLine> cart = [];
   String pickupSlot = 'now';
   int selectedCanteenId = 1;
+  /// What the student picked on screen 06: 'canteen' or 'moms_kitchen'. Null until they finish it.
+  String? foodChoice;
   int demoClockMultiplier = 1; // kept for the header's demo control; timers now follow the server clock
   double convenienceFee = 0; // the last checkout's convenience fee (₹)
   /// Fee rates (% of the item total) from GET /app-config; the server computes the real amounts at checkout.
@@ -129,6 +131,7 @@ class AppState extends ChangeNotifier {
         cart.removeWhere((l) => productById(l.productId) == null);
         selectedCanteenId = (j['selected_canteen_id'] as int?) ?? 1;
         pickupSlot = (j['pickup_slot'] as String?) ?? 'now';
+        foodChoice = j['food_choice'] as String?;
       } catch (_) {}
     }
     if (currentUser.isLoggedIn) {
@@ -143,6 +146,7 @@ class AppState extends ChangeNotifier {
       'cart': cart.map((l) => l.toJson()).toList(),
       'selected_canteen_id': selectedCanteenId,
       'pickup_slot': pickupSlot,
+      'food_choice': foodChoice,
     }));
   }
 
@@ -456,6 +460,7 @@ class AppState extends ChangeNotifier {
     _prefs.remove(_userKey);
     currentUser = _loggedOut;
     college = null;
+    foodChoice = null;
     addresses = [];
     cart = [];
     orders = [];
@@ -466,6 +471,16 @@ class AppState extends ChangeNotifier {
 
   void setSelectedCanteenId(int id) {
     selectedCanteenId = id;
+    _changed();
+  }
+
+  /// Screen 06 is done. Canteen food also picks the first open canteen of the student's college.
+  void finishSetup(String choice) {
+    foodChoice = choice;
+    final mine = collegeCanteens;
+    if (mine.isNotEmpty && !mine.any((c) => c.id == selectedCanteenId)) {
+      selectedCanteenId = mine.firstWhere((c) => c.status == 'open', orElse: () => mine.first).id;
+    }
     _changed();
   }
 

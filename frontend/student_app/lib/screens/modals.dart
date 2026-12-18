@@ -14,6 +14,7 @@ import '../ui/motion.dart';
 import '../ui/playful.dart';
 import '../ui/states.dart';
 import '../ui/theme.dart';
+import 'college_sheet.dart';
 
 /// Dimmed backdrop (`fixed inset-0 bg-black/60`), content at the bottom (sheet) or centre.
 class Backdrop extends StatelessWidget {
@@ -288,6 +289,16 @@ class CanteenPicker extends StatelessWidget {
     onClose();
   }
 
+  Future<void> _changeCollege(BuildContext context, AppState s) async {
+    final picked = await showCollegeSheet(context);
+    if (picked == null) return;
+    try {
+      await s.chooseCollege(picked);
+    } on ApiException catch (e) {
+      if (context.mounted) showAlert(context, e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -317,7 +328,18 @@ class CanteenPicker extends StatelessWidget {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: Column(children: [
-                  Container(
+                  if (s.college != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      decoration: BoxDecoration(color: C.ivory, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.hairline)),
+                      child: Row(children: [
+                        const LIcon('GraduationCap', size: 16, color: C.goldDeep),
+                        const SizedBox(width: 8),
+                        Expanded(child: txt(s.college!.name, 12, w: w6, color: C.slate800, maxLines: 1)),
+                        Tap(onTap: () => _changeCollege(context, s), child: txt('Change college', 12, w: w6, color: C.goldDeep)),
+                      ]),
+                    )
+                  else Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     decoration: BoxDecoration(color: C.slate50, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.a(C.slate200, 0.7))),
                     child: Row(children: [
