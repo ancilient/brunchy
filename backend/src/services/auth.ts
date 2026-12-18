@@ -7,6 +7,7 @@ import { type AuthUser, type Role, signAccessToken } from '../middleware/auth.js
 import { hitRateLimit } from '../middleware/rateLimit.js';
 import { idStr } from '../util.js';
 import { audit } from './audit.js';
+import { collegeIdForEmail } from './colleges.js';
 import { getSettings } from './settings.js';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -41,6 +42,7 @@ export interface UserRow {
   role: Role;
   stall_id: number | null;
   canteen_id: number | null;
+  college_id: number | null;
   no_show_count: number;
   ordering_paused_until: Date | null;
   promo_notifications_enabled: number;
@@ -58,6 +60,7 @@ export const serializeUser = (u: UserRow) => ({
   role: u.role,
   stallId: idStr(u.stall_id),
   canteenId: idStr(u.canteen_id),
+  collegeId: idStr(u.college_id),
   noShowCount: u.no_show_count,
   orderingPausedUntil: u.ordering_paused_until?.toISOString() ?? null,
   promoNotificationsEnabled: Boolean(u.promo_notifications_enabled ?? 1),
@@ -165,6 +168,14 @@ export async function signInWithGoogle(idToken: string, app: AppKind, meta: Logi
       await exec(pool, 'UPDATE users SET google_sub = ?, email = ? WHERE user_id = ?', [g.sub, g.email, user.user_id]);
       user = (await findUserById(user.user_id))!;
     }
+    // Students who signed up before colleges had email domains get theirs filled in on their next sign-in.
+    if (user.role === 'student' && !user.college_id) {
+      const collegeId = await collegeIdForEmail(pool, g.email);
+      if (collegeId) {
+        await exec(pool, 'UPDATE users SET college_id = ? WHERE user_id = ?', [collegeId, user.user_id]);
+        user = (await findUserById(user.user_id))!;
+      }
+    }
     await recordLogin(user.user_id, app, meta, true);
     return issueTokens(user);
   }
@@ -180,7 +191,13 @@ export async function signInWithGoogle(idToken: string, app: AppKind, meta: Logi
     throw forbidden('EMAIL_DOMAIN_NOT_ALLOWED', `Please sign in with your university email (${domains.map((d) => '@' + d).join(', ')}).`);
   }
   try {
-    const r = await exec(pool, "INSERT INTO users (name, email, google_sub, role) VALUES (?, ?, ?, 'student')", [g.name, g.email, g.sub]);
+    const collegeId = await collegeIdForEmail(pool, g.email);
+    const r = await exec(pool, "INSERT INTO users (name, email, google_sub, role, college_id) VALUES (?, ?, ?, 'student', ?)", [
+      g.name,
+      g.email,
+      g.sub,
+      collegeId,
+    ]);
     await recordLogin(r.insertId, app, meta, true);
     return issueTokens((await findUserById(r.insertId))!);
   } catch (err) {
@@ -327,6 +344,7 @@ export async function deleteStudentAccount(userId: number) {
               is_active = FALSE WHERE user_id = ?`,
       [userId],
     );
+    await exec(conn, 'DELETE FROM user_addresses WHERE user_id = ?', [userId]);
     await exec(conn, 'UPDATE refresh_tokens SET revoked_at = UTC_TIMESTAMP() WHERE user_id = ? AND revoked_at IS NULL', [userId]);
     await audit(conn, { id: userId, role: 'student' }, 'account_deleted', 'users', userId);
     return { deleted: true };

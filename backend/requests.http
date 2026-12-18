@@ -113,3 +113,25 @@ Authorization: Bearer {{vendorToken}}
 Content-Type: application/json
 
 { "stockQuantity": 25 }
+
+### 15. Student: colleges near me (screen 06), then save one
+GET {{base}}/colleges?lat=12.97&lng=77.59
+Authorization: Bearer {{studentToken}}
+
+###
+PUT {{base}}/me/college
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{ "collegeId": 1 }
+
+###
+GET {{base}}/canteens?collegeId=1
+Authorization: Bearer {{studentToken}}
+
+### 16. Student: save a Mom's Kitchen delivery address
+POST {{base}}/me/addresses
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{ "label": "hostel", "house": "Room 214, Hostel B", "street": "Rajiv Gandhi Salai", "city": "Chennai", "pincode": "600119", "latitude": 12.873, "longitude": 80.2219 }
