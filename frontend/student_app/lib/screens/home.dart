@@ -14,6 +14,9 @@ import '../ui/motion.dart';
 import '../ui/playful.dart';
 import '../ui/states.dart';
 import '../ui/theme.dart';
+import 'address_map.dart';
+import 'how_it_works.dart';
+import 'update.dart';
 
 /// Soft warm shadow for the white cards (the mockup's `shadow-soft`).
 List<BoxShadow> get _softShadow => [
@@ -95,8 +98,14 @@ class _StudentHomeState extends State<StudentHome> {
   @override
   void initState() {
     super.initState();
+    if (AppScope.read(context).foodChoice == 'moms_kitchen') _service = 1;
     _clock = Timer.periodic(const Duration(seconds: 15), (_) => setState(() => _now = DateTime.now()));
     _search.addListener(() => setState(() {}));
+    // Let Home settle on screen before the first-time guide slides up.
+    Future.delayed(const Duration(milliseconds: 700), () {
+      // Screen 06 can open Home on Mom's Kitchen: show the guide for the tab the student lands on.
+      if (mounted) showGuideOnce(context, _service == 1 ? Guide.momsKitchen : Guide.canteen);
+    });
   }
 
   @override
@@ -156,6 +165,12 @@ class _StudentHomeState extends State<StudentHome> {
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ListenableBuilder(
+                  listenable: s.update,
+                  builder: (_, __) => s.update.showBanner
+                      ? Padding(padding: const EdgeInsets.only(bottom: 12), child: UpdateBanner(update: s.update))
+                      : const SizedBox.shrink(),
+                ),
                 if (s.menuOffline)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -241,10 +256,13 @@ class _StudentHomeState extends State<StudentHome> {
     final active = _service == i;
     final xmas = isChristmas(context);
     return Tap(
-      onTap: () => setState(() {
-        _service = i;
-        if (i != 0) _search.clear();
-      }),
+      onTap: () {
+        setState(() {
+          _service = i;
+          if (i != 0) _search.clear();
+        });
+        if (i == 1) showGuideOnce(context, Guide.momsKitchen);
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
@@ -282,6 +300,15 @@ class _StudentHomeState extends State<StudentHome> {
         ]),
       ),
     ).withSnowCap(xmas);
+  }
+
+  /// Mom's Kitchen will deliver, so it is the one place that asks for an address. Opens near the college when known.
+  Future<void> _addDeliveryAddress() async {
+    final college = AppScope.read(context).college;
+    final lat = college?.latitude, lng = college?.longitude;
+    await Navigator.of(context).push(MaterialPageRoute<bool>(
+      builder: (_) => AddressMapScreen(start: lat != null && lng != null ? (lat: lat, lng: lng) : null),
+    ));
   }
 
   /// Mom's Kitchen and FitFuel are not open yet: a friendly coming-soon page with a way back to the canteen.
@@ -328,6 +355,16 @@ class _StudentHomeState extends State<StudentHome> {
             padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
             child: txt('Back to Canteen', 14, w: w7, color: C.espresso),
           ),
+          if (_service == 1) ...[
+            const SizedBox(height: 12),
+            Tap(
+              onTap: _addDeliveryAddress,
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: txt('Add your delivery address', 13, w: w6, color: C.goldDeep),
+              ),
+            ),
+          ],
         ]),
       ),
     );

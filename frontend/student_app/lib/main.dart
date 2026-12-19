@@ -9,12 +9,14 @@ import 'package:flutter/services.dart';
 import 'screens/cart.dart';
 import 'screens/home.dart';
 import 'screens/login_choose.dart';
+import 'screens/choose_canteen.dart';
 import 'screens/modals.dart';
 import 'screens/orders_profile.dart';
 import 'notifications/inbox_sheet.dart';
 import 'notifications/notification_tap.dart';
 import 'notifications/push_service.dart';
 import 'screens/splash_header.dart';
+import 'screens/update.dart';
 import 'state/app_scope.dart';
 import 'state/app_state.dart';
 import 'state/models.dart';
@@ -144,7 +146,7 @@ class _StudentAppShellState extends State<StudentAppShell> {
       _initialised = true;
       // If student has an active order, open straight to Orders (per flow specification)
       _tab = s.hasActiveOrder ? AppTab.orders : AppTab.home;
-      _hasChosenCanteen = s.hasActiveOrder;
+      _hasChosenCanteen = s.hasActiveOrder || s.foodChoice != null;
       _seenHoldExpired = s.holdExpiredCount;
     }
     // A stall just marked a bill Ready: slide up the "Your food is ready" pop-up once for it.
@@ -240,7 +242,7 @@ class _StudentAppShellState extends State<StudentAppShell> {
       body = const SizedBox.shrink();
     } else if (!s.currentUser.isLoggedIn) {
       body = LoginScreen(key: _loginKey, onLoginSuccess: () => setState(() {
-            _hasChosenCanteen = false;
+            _hasChosenCanteen = s.foodChoice != null;
             _welcome = true;
           }));
     } else if (!_hasChosenCanteen && !s.hasActiveOrder) {
@@ -332,6 +334,12 @@ class _StudentAppShellState extends State<StudentAppShell> {
             ),
           if (_welcome && s.currentUser.isLoggedIn)
             Positioned.fill(child: LoginSuccessScreen(name: s.currentUser.name, onContinue: () => setState(() => _welcome = false))),
+          Positioned.fill(
+            child: ListenableBuilder(
+              listenable: s.update,
+              builder: (_, __) => s.update.mustUpdate ? ForceUpdateScreen(update: s.update) : const SizedBox.shrink(),
+            ),
+          ),
           if (_showSplash) Positioned.fill(child: SplashLogo(onFinish: () => setState(() => _showSplash = false))),
           if (_replaySplash) Positioned.fill(child: SplashLogo(onFinish: () => setState(() => _replaySplash = false))),
         ]),

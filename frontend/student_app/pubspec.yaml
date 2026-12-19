@@ -1,7 +1,7 @@
 name: brunchy
 description: Brunchy campus canteen ordering app (Flutter version of the React app).
 publish_to: 'none'
-version: 1.0.3+4
+version: 1.0.4+5
 
 environment:
   sdk: '>=3.6.0 <4.0.0'
@@ -22,6 +22,11 @@ dependencies:
   lottie: ^3.8.2                         # splash animation (vector, assets/splash)
   razorpay_flutter: ^1.4.7
   url_launcher: ^6.3.3
+  geolocator: ^14.2.0                    # "Use my location" on screen 06, asked only on tap
+  geocoding: ^5.1.0                      # street name under the map pin (the phone's own geocoder, no key)
+  google_maps_flutter: ^2.20.1           # Mom's Kitchen delivery pin; key in android/local.properties (README)
+  in_app_update: '>=4.2.5 <6.0.0'        # Google Play in-app update (download in the background, or forced)
+  package_info_plus: '>=8.1.2 <11.0.0'   # the installed version, compared with /app-config
 
 dev_dependencies:
   flutter_test:

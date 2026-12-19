@@ -15,6 +15,9 @@ class C {
   // Named palette.
   static const honey = Color(0xFFF6C343), honeyLight = Color(0xFFFFE9A8), honeySoft = Color(0xFFF9D877);
   static const espresso = Color(0xFF3B2A20), cocoa = Color(0xFF6B4A35), caramel = Color(0xFF8C6239), tan = Color(0xFFEADBC8);
+  // Deeper "premium" shades, first used on screen 06 (Dec 2026).
+  static const gold = Color(0xFFD9A63F), goldDeep = Color(0xFFB8862A), goldTint = Color(0xFFF6EBD3);
+  static const ivory = Color(0xFFFBF8F3), hairline = Color(0xFFECE3D8), roast = Color(0xFF2E211A);
 
   static const slate900 = Color(0xFF2B201A), slate800 = Color(0xFF3B2A20), slate700 = Color(0xFF5A4636),
       slate600 = Color(0xFF6E5D50), slate500 = Color(0xFF857467), slate400 = Color(0xFFA6998D),

@@ -21,7 +21,7 @@ async function openFestival(page: Page, permission: 'edit' | 'view', initial = c
         writes.push(body)
         if (body.festivalTheme) festivalTheme = body.festivalTheme
       }
-      return route.fulfill({ json: { festivalTheme, minAppVersion: '1.0.0' } })
+      return route.fulfill({ json: { festivalTheme, minAppVersion: '1.0.0', latestAppVersion: '1.0.0', updateMessage: '' } })
     }
     if (url.origin === 'http://localhost:5173' && !url.pathname.startsWith('/api/')) return route.continue()
     return route.abort()
@@ -52,7 +52,7 @@ test('festival dates, activation, end and app settings use isolated writes', asy
   await page.goto('/settings?tab=app')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Saved')
-  expect(writes[2]).toEqual({ maintenanceMode: false, orderingPaused: false, forceUpdate: false, minAppVersion: '1.0.0' })
+  expect(writes[2]).toEqual({ maintenanceMode: false, orderingPaused: false, forceUpdate: false, minAppVersion: '1.0.0', latestAppVersion: '1.0.0', updateMessage: '' })
   await page.getByRole('navigation').getByRole('link', { name: 'Festival themes' }).click()
   await end.fill('')
   await card.getByRole('button', { name: 'End now' }).click()

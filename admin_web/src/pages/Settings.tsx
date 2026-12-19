@@ -142,7 +142,8 @@ function AppForm({ s }: { s: SettingsData }) {
     <SettingsForm
       toBody={(fd) => ({
         maintenanceMode: fd.has('maintenanceMode'), orderingPaused: fd.has('orderingPaused'), forceUpdate: fd.has('forceUpdate'),
-        minAppVersion: String(fd.get('minAppVersion')),
+        minAppVersion: String(fd.get('minAppVersion')), latestAppVersion: String(fd.get('latestAppVersion')),
+        updateMessage: String(fd.get('updateMessage')),
       })}
       confirm={(b) => (b.maintenanceMode && !s.maintenanceMode ? 'Maintenance mode closes the student and vendor apps for everyone. Continue?' : null)}
     >
@@ -155,6 +156,16 @@ function AppForm({ s }: { s: SettingsData }) {
           <span>Minimum app version</span>
           <input name="minAppVersion" required pattern="\d+\.\d+\.\d+" defaultValue={s.minAppVersion} />
           <small>Format 1.4.0.</small>
+        </label>
+        <label className="field">
+          <span>Latest app version</span>
+          <input name="latestAppVersion" required pattern="\d+\.\d+\.\d+" defaultValue={s.latestAppVersion} />
+          <small>Older apps show an "Update" banner on Home. Set this after the Play Store release is live.</small>
+        </label>
+        <label className="field">
+          <span>Update message</span>
+          <input name="updateMessage" maxLength={160} defaultValue={s.updateMessage} placeholder="Faster checkout and a few fixes." />
+          <small>Shown on the banner and the force update screen.</small>
         </label>
       </div>
       <h2 className="pt-2 font-semibold">Festival theme</h2>

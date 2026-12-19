@@ -9,6 +9,7 @@ const LOW_STOCK = 5;
 
 interface CanteenRow {
   canteen_id: number;
+  college_id: number | null;
   canteen_name: string;
   opening_time: string;
   closing_time: string;
@@ -23,6 +24,7 @@ interface CanteenRow {
 
 const serializeCanteen = (c: CanteenRow) => ({
   id: String(c.canteen_id),
+  collegeId: c.college_id === null ? null : String(c.college_id),
   name: c.canteen_name,
   openingTime: c.opening_time.slice(0, 5),
   closingTime: c.closing_time.slice(0, 5),
@@ -38,8 +40,12 @@ const serializeCanteen = (c: CanteenRow) => ({
 });
 
 /** Canteens hidden from the admin panel keep working for their vendors but disappear from the student app. */
-export async function listCanteens(includeHidden = false) {
-  const list = await rows<CanteenRow>(pool, `SELECT * FROM canteens WHERE is_active = TRUE ${includeHidden ? '' : 'AND hidden = FALSE'} ORDER BY canteen_name`);
+export async function listCanteens(includeHidden = false, collegeId?: number) {
+  const list = await rows<CanteenRow>(
+    pool,
+    `SELECT * FROM canteens WHERE is_active = TRUE ${includeHidden ? '' : 'AND hidden = FALSE'} ${collegeId ? 'AND college_id = ?' : ''} ORDER BY canteen_name`,
+    collegeId ? [collegeId] : [],
+  );
   return { canteens: list.map(serializeCanteen) };
 }
 

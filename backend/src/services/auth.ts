@@ -41,6 +41,7 @@ export interface UserRow {
   role: Role;
   stall_id: number | null;
   canteen_id: number | null;
+  college_id: number | null;
   no_show_count: number;
   ordering_paused_until: Date | null;
   promo_notifications_enabled: number;
@@ -58,6 +59,7 @@ export const serializeUser = (u: UserRow) => ({
   role: u.role,
   stallId: idStr(u.stall_id),
   canteenId: idStr(u.canteen_id),
+  collegeId: idStr(u.college_id),
   noShowCount: u.no_show_count,
   orderingPausedUntil: u.ordering_paused_until?.toISOString() ?? null,
   promoNotificationsEnabled: Boolean(u.promo_notifications_enabled ?? 1),
@@ -327,6 +329,7 @@ export async function deleteStudentAccount(userId: number) {
               is_active = FALSE WHERE user_id = ?`,
       [userId],
     );
+    await exec(conn, 'DELETE FROM user_addresses WHERE user_id = ?', [userId]);
     await exec(conn, 'UPDATE refresh_tokens SET revoked_at = UTC_TIMESTAMP() WHERE user_id = ? AND revoked_at IS NULL', [userId]);
     await audit(conn, { id: userId, role: 'student' }, 'account_deleted', 'users', userId);
     return { deleted: true };
