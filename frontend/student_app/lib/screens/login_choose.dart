@@ -23,8 +23,6 @@ class LoginScreen extends StatefulWidget {
 
 class LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
-  /// The student ticked "I agree to the Terms & Conditions". Sign-in stays disabled until then.
-  bool _agreed = false;
   bool _loadingOptions = true;
   String? _optionsError;
   ({bool google, String? googleClientId, bool devLogin})? _options;
@@ -72,7 +70,7 @@ class LoginScreenState extends State<LoginScreen> {
   void _google() {
     final clientId = _options?.googleClientId;
     if (_options?.google != true || clientId == null) {
-      showAlert(context, 'Google sign-in is not set up on the server yet. Use the development login for now.');
+      showAlert(context, 'Google sign-in is not set up on the server yet.');
       return;
     }
     _run(() => AppScope.read(context).signInWithGoogle(clientId));
@@ -81,9 +79,9 @@ class LoginScreenState extends State<LoginScreen> {
   /// Android back: nothing to go back to on this screen.
   bool handleBack() => false;
 
-  /// The Terms & Conditions as a checklist (lib/state/terms.dart). "I agree" ticks the box.
+  /// The Terms & Conditions as a checklist (lib/state/terms.dart). Signing in means agreeing to them.
   Future<void> _showTerms() async {
-    final agree = await showDialog<bool>(
+    await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
@@ -106,40 +104,25 @@ class LoginScreenState extends State<LoginScreen> {
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: txt('Close', 13, w: w6, color: C.slate500)),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: txt('I agree', 13, w: w7, color: C.brand)),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: txt('Close', 13, w: w7, color: C.brand)),
         ],
       ),
     );
-    if (agree == true && mounted) setState(() => _agreed = true);
   }
 
-  Widget _termsCheckbox() => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        SizedBox(
-          width: 28,
-          height: 28,
-          child: Checkbox(
-            value: _agreed,
-            activeColor: C.brand,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-            onChanged: _busy ? null : (v) => setState(() => _agreed = v ?? false),
-          ),
+  Widget _termsLine() => Tap(
+        onTap: _showTerms,
+        child: Text.rich(
+          TextSpan(style: ts(11, color: C.slate500), children: [
+            const TextSpan(text: 'By continuing you agree to the '),
+            TextSpan(text: 'Terms & Conditions', style: ts(11, w: w7, color: C.brand).copyWith(decoration: TextDecoration.underline)),
+          ]),
+          textAlign: TextAlign.center,
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Tap(
-            onTap: _showTerms,
-            child: Text.rich(TextSpan(style: ts(12, color: C.slate600), children: [
-              const TextSpan(text: 'I agree to the '),
-              TextSpan(text: 'Terms & Conditions', style: ts(12, w: w7, color: C.brand).copyWith(decoration: TextDecoration.underline)),
-            ])),
-          ),
-        ),
-      ]);
+      );
 
   @override
   Widget build(BuildContext context) {
-    final o = _options;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
@@ -156,11 +139,9 @@ class LoginScreenState extends State<LoginScreen> {
               txt('Skip the canteen queue · Order in 30 seconds', 12, color: C.slate500, align: TextAlign.center),
               const SizedBox(height: 28),
               if (_loadingOptions)
-                // Sign-in options are loading: the shapes of what is coming (checkbox, Google button, hint).
+                // Sign-in options are loading: the shapes of what is coming (Google button, hint).
                 const SkeletonScope(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(children: [SkeletonBox(width: 18, height: 18, radius: 5), SizedBox(width: 10), SkeletonBox(width: 190, height: 12)]),
-                    SizedBox(height: 14),
                     SkeletonBox(height: 48, radius: 16),
                     SizedBox(height: 10),
                     Center(child: SkeletonBox(width: 230, height: 10)),
@@ -171,15 +152,10 @@ class LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 12),
                 GradientButton(onTap: _loadOptions, child: txt('Try again', 12, w: w7, color: C.espresso)),
               ] else ...[
-                _termsCheckbox(),
-                const SizedBox(height: 14),
-                // Sign in with Google (Google's button style: white, Google "G", dark text). Needs the terms ticked.
+                // Sign in with Google (Google's button style: white, Google "G", dark text).
                 Tap(
-                  onTap: _busy || !_agreed ? null : _google,
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 150),
-                    opacity: _agreed ? 1 : 0.45,
-                    child: Container(
+                  onTap: _busy ? null : _google,
+                  child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: C.softShadow()),
                     child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -187,28 +163,12 @@ class LoginScreenState extends State<LoginScreen> {
                       const SizedBox(width: 12),
                       txt(_busy ? 'Signing in...' : 'Sign in with Google', 14, w: w7, color: C.slate800),
                     ]),
-                    ),
                   ),
                 ),
                 const SizedBox(height: 10),
-                txt(
-                  _agreed ? 'Use your college or personal Google account. Free, no SMS needed.' : 'Tick the box above to accept the Terms & Conditions and continue.',
-                  11, color: C.slate500, align: TextAlign.center),
-                if (o?.devLogin == true) ...[
-                  const SizedBox(height: 20),
-                  Tap(
-                    onTap: _busy || !_agreed ? null : () => _run(() => AppScope.read(context).devLogin()),
-                    child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: C.amber50, borderRadius: BorderRadius.circular(16)),
-                      child: Column(children: [
-                        txt('Continue as Demo Student', 12, w: w7, color: C.amber800, align: TextAlign.center),
-                        const SizedBox(height: 2),
-                        txt('(Development server only)', 10, color: C.amber700, align: TextAlign.center),
-                      ]),
-                    ),
-                  ),
-                ],
+                txt('Use your college or personal Google account. Free, no SMS needed.', 11, color: C.slate500, align: TextAlign.center),
+                const SizedBox(height: 12),
+                _termsLine(),
               ],
               const SizedBox(height: 24),
               Container(
@@ -231,8 +191,8 @@ class _GoogleG extends StatelessWidget {
   Widget build(BuildContext context) => SvgPicture.asset('assets/brand/google_g.svg', width: 20, height: 20);
 }
 
-/// Full-page "you're in" moment right after a successful login: a check pops in, a food quote, then it moves on
-/// by itself after 10 s (or straight away on "Let's eat"). Fades in over the app and fades away when done.
+/// Full-page "you're in" moment right after a successful login: a check pops in, a food quote, then the student
+/// taps on to pick where to eat (or back to the app if they already have an order). Fades away when done.
 class LoginSuccessScreen extends StatefulWidget {
   const LoginSuccessScreen({super.key, required this.name, required this.onContinue});
   final String name;
@@ -241,7 +201,7 @@ class LoginSuccessScreen extends StatefulWidget {
   State<LoginSuccessScreen> createState() => _LoginSuccessScreenState();
 }
 
-class _LoginSuccessScreenState extends State<LoginSuccessScreen> with TickerProviderStateMixin {
+class _LoginSuccessScreenState extends State<LoginSuccessScreen> with SingleTickerProviderStateMixin {
   static const _quotes = [
     ('Order the foods and snacks you wish for', 'Skip the queue. Just say your code at the counter.'),
     ('Hungry? Your canteen is one tap away', 'Fresh burgers, juices and hot meals, ready when you are.'),
@@ -249,7 +209,6 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> with TickerProv
     ('Craving something tasty?', "Browse today's menu and grab it while it's hot."),
   ];
   late final _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..forward();
-  late final _countdown = AnimationController(vsync: this, duration: const Duration(seconds: 10))..forward();
   late final _quote = _quotes[math.Random().nextInt(_quotes.length)];
   bool _leaving = false;
 
@@ -257,14 +216,10 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> with TickerProv
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => FocusManager.instance.primaryFocus?.unfocus());
-    _countdown.addStatusListener((st) {
-      if (st == AnimationStatus.completed) _leave();
-    });
   }
 
   void _leave() {
     if (_leaving) return;
-    _countdown.stop();
     setState(() => _leaving = true);
     Future.delayed(const Duration(milliseconds: 320), () {
       if (mounted) widget.onContinue();
@@ -274,7 +229,6 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> with TickerProv
   @override
   void dispose() {
     _intro.dispose();
-    _countdown.dispose();
     super.dispose();
   }
 
@@ -386,38 +340,16 @@ class _LoginSuccessScreenState extends State<LoginSuccessScreen> with TickerProv
                     SizedBox(height: box.maxHeight * 0.1),
                     _rise(
                       _step(0.6, 1.0),
-                      Column(children: [
-                        GradientButton(
-                          onTap: _leave,
-                          padding: const EdgeInsets.symmetric(vertical: 15),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            txt("Let's eat", 14, w: w7, color: C.espresso),
-                            const SizedBox(width: 8),
-                            const LIcon('ArrowRight', size: 16, color: C.espresso),
-                          ]),
-                        ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: 96,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(99),
-                            child: AnimatedBuilder(
-                              animation: _countdown,
-                              builder: (_, __) => LinearProgressIndicator(
-                                value: _countdown.value,
-                                minHeight: 4,
-                                backgroundColor: C.a(C.amber200, 0.6),
-                                color: C.brand,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        AnimatedBuilder(
-                          animation: _countdown,
-                          builder: (_, __) => txt('Continuing in ${(10 - _countdown.value * 10).ceil()}s', 10, color: C.slate400),
-                        ),
-                      ]),
+                      GradientButton(
+                        onTap: _leave,
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          // Next comes the canteen picker, unless an order is already running.
+                          txt(AppScope.of(context).hasActiveOrder ? "Let's eat" : 'Choose where to eat', 14, w: w7, color: C.espresso),
+                          const SizedBox(width: 8),
+                          const LIcon('ArrowRight', size: 16, color: C.espresso),
+                        ]),
+                      ),
                     ),
                   ]),
                 ),

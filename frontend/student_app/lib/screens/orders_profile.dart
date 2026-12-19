@@ -15,6 +15,7 @@ import '../ui/motion.dart';
 import '../ui/playful.dart';
 import '../ui/states.dart';
 import '../ui/theme.dart';
+import 'how_it_works.dart';
 
 class OrdersPage extends StatelessWidget {
   const OrdersPage({super.key, required this.onBackToMenu, required this.onOpenCustomerCare});
@@ -688,6 +689,7 @@ class ProfilePage extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 txt('Help & Legal Policies', 14, w: w7, font: F.display),
                 const SizedBox(height: 12),
+                linkRow('Info', C.caramel, 'How Brunchy works', () => showHowItWorks(context, Guide.canteen)),
                 linkRow('HelpCircle', C.orange500, 'Campus Help Desk & Customer Care', onOpenCustomerCare),
                 linkRow('RefreshCw', C.emerald500, 'Refund & Cancellation Policy', () => onOpenPolicy('refund')),
                 linkRow('FileText', C.blue500, 'Terms of Service', () => onOpenPolicy('terms')),
