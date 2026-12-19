@@ -1,5 +1,6 @@
 // "New version" banner on Home and the force update screen (state in state/app_update.dart).
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 
 import '../state/app_update.dart';
 import '../ui/icons.dart';
@@ -81,7 +82,10 @@ class ForceUpdateScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.of(context).padding;
-    return Material(
+    // White page: dark status bar icons, so the clock and battery stay visible.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.dark, statusBarBrightness: Brightness.light),
+      child: Material(
       color: Colors.white,
       child: Padding(
         padding: EdgeInsets.fromLTRB(28, pad.top + 56, 28, pad.bottom + 28),
@@ -140,6 +144,7 @@ class ForceUpdateScreen extends StatelessWidget {
           const SizedBox(height: 12),
           txt('Opens Google Play', 11.5, color: C.slate400),
         ]),
+      ),
       ),
     );
   }
