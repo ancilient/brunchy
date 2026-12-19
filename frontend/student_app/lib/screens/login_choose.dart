@@ -1,4 +1,4 @@
-// LoginScreen (Sign in with Google) and ChooseCanteenScreen.
+// LoginScreen (Sign in with Google) and the welcome moment after it.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,7 +8,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../api/api_client.dart';
 import '../api/google_auth.dart';
 import '../state/app_scope.dart';
-import '../state/models.dart';
 import '../state/terms.dart';
 import '../ui/festive.dart';
 import '../ui/icons.dart';
@@ -230,94 +229,6 @@ class _GoogleG extends StatelessWidget {
   const _GoogleG();
   @override
   Widget build(BuildContext context) => SvgPicture.asset('assets/brand/google_g.svg', width: 20, height: 20);
-}
-
-class ChooseCanteenScreen extends StatelessWidget {
-  const ChooseCanteenScreen({super.key, required this.onCanteenChosen});
-  final VoidCallback onCanteenChosen;
-
-  Future<void> _select(BuildContext context, int canteenId) async {
-    final s = AppScope.read(context);
-    if (s.cart.isNotEmpty && s.productById(s.cart.first.productId)?.canteenId != canteenId) {
-      if (!await showConfirm(context, 'Switching canteens will clear your current cart. Proceed?')) return;
-      s.clearCart();
-    }
-    s.setSelectedCanteenId(canteenId);
-    onCanteenChosen();
-  }
-
-  Widget _bigButton(BuildContext context, Canteen c, {required String tag, required Color tagBg, required Color tagFg, required String stalls, required String distance}) {
-    final s = AppScope.of(context);
-    return Tap(
-      onTap: () => _select(context, c.id),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: card(shadow: C.softShadow(0.08)),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                pill(tag, bg: tagBg, fg: tagFg, spacing: 0.5),
-                const SizedBox(width: 8),
-                // takingOrders from the server: switched on AND inside opening hours right now.
-                dot(c.status == 'open' ? C.emerald500 : C.slate400),
-                const SizedBox(width: 4),
-                txt(c.status == 'open' ? 'OPEN' : 'CLOSED', 12, w: w6, color: c.status == 'open' ? C.emerald600 : C.slate500),
-              ]),
-              const SizedBox(height: 4),
-              txt(c.name, 18, w: w8, font: F.display),
-              const SizedBox(height: 8),
-              Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, children: [
-                Row(mainAxisSize: MainAxisSize.min, children: [const LIcon('Clock', size: 14, color: C.slate500), const SizedBox(width: 4), txt(c.hours, 12, color: C.slate500)]),
-                txt('·', 12, color: C.slate500),
-                Row(mainAxisSize: MainAxisSize.min, children: [const LIcon('Store', size: 14, color: C.slate500), const SizedBox(width: 4), txt(stalls, 12, color: C.slate500)]),
-              ]),
-              const SizedBox(height: 4),
-              Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, children: [
-                Row(mainAxisSize: MainAxisSize.min, children: [const LIcon('MapPin', size: 14, color: C.slate400), const SizedBox(width: 4), txt(distance, 12, color: C.slate500)]),
-                txt('·', 12, color: C.slate500),
-                Row(mainAxisSize: MainAxisSize.min, children: [const LIcon('Flame', size: 14, color: C.amber500), const SizedBox(width: 4), txt('Busy: ${s.getLiveBusyLevel(c.id)}', 12, w: w5, color: C.amber700)]),
-              ]),
-            ]),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            width: 40, height: 40,
-            decoration: BoxDecoration(color: C.orange100, borderRadius: BorderRadius.circular(16)),
-            child: const Center(child: LIcon('ArrowRight', size: 20, color: C.brand)),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    final main = s.canteenById(1) ?? s.canteens.first;
-    final advance = s.canteenById(2) ?? s.canteens[1];
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 384),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            brandLogo(72),
-            const SizedBox(height: 12),
-            txt('Choose Your Canteen', 24, w: w8, font: F.display),
-            const SizedBox(height: 4),
-            txt('Where would you like to pick up your food?', 12, color: C.slate600),
-            const SizedBox(height: 32),
-            _bigButton(context, main, tag: 'PRIMARY HUB', tagBg: C.orange100, tagFg: C.brand, stalls: '4 Stalls', distance: '250m away'),
-            const SizedBox(height: 16),
-            _bigButton(context, advance, tag: 'BLOCK 3', tagBg: C.slate100, tagFg: C.slate600, stalls: '2 Stalls', distance: '550m away'),
-            const SizedBox(height: 24),
-            txt('You can switch canteen at any time from your Profile', 11, color: C.slate400, align: TextAlign.center),
-          ]),
-        ),
-      ),
-    );
-  }
 }
 
 /// Full-page "you're in" moment right after a successful login: a check pops in, a food quote, then it moves on

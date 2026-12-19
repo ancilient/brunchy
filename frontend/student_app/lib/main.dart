@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'screens/cart.dart';
 import 'screens/home.dart';
 import 'screens/login_choose.dart';
+import 'screens/choose_canteen.dart';
 import 'screens/modals.dart';
 import 'screens/orders_profile.dart';
 import 'notifications/inbox_sheet.dart';
@@ -144,7 +145,7 @@ class _StudentAppShellState extends State<StudentAppShell> {
       _initialised = true;
       // If student has an active order, open straight to Orders (per flow specification)
       _tab = s.hasActiveOrder ? AppTab.orders : AppTab.home;
-      _hasChosenCanteen = s.hasActiveOrder;
+      _hasChosenCanteen = s.hasActiveOrder || s.foodChoice != null;
       _seenHoldExpired = s.holdExpiredCount;
     }
     // A stall just marked a bill Ready: slide up the "Your food is ready" pop-up once for it.
@@ -240,7 +241,7 @@ class _StudentAppShellState extends State<StudentAppShell> {
       body = const SizedBox.shrink();
     } else if (!s.currentUser.isLoggedIn) {
       body = LoginScreen(key: _loginKey, onLoginSuccess: () => setState(() {
-            _hasChosenCanteen = false;
+            _hasChosenCanteen = s.foodChoice != null;
             _welcome = true;
           }));
     } else if (!_hasChosenCanteen && !s.hasActiveOrder) {

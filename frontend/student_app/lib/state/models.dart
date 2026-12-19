@@ -10,9 +10,21 @@ String clock12(String hhmm) {
 }
 
 class Canteen {
-  Canteen({required this.id, required this.name, required this.openingTime, required this.closingTime, required this.status, required this.distanceMeters});
+  Canteen({
+    required this.id,
+    required this.name,
+    required this.openingTime,
+    required this.closingTime,
+    required this.status,
+    required this.distanceMeters,
+    this.collegeId,
+    this.location = '',
+  });
   final int id;
   final String name;
+  /// null for the bundled offline menu, which belongs to no college in particular.
+  final int? collegeId;
+  final String location;
   final String openingTime;
   final String closingTime;
   String status; // 'open' | 'closed'
@@ -257,6 +269,7 @@ class UserProfile {
     required this.registerNo,
     required this.isLoggedIn,
     this.promoNotificationsEnabled = true,
+    this.collegeId,
   });
   final int userId;
   final String name;
@@ -264,14 +277,17 @@ class UserProfile {
   final String registerNo;
   final bool isLoggedIn;
   final bool promoNotificationsEnabled;
+  /// Picked from the login email when the server knows the domain, otherwise chosen on the canteen screen.
+  final int? collegeId;
 
-  UserProfile copyWith({bool? isLoggedIn, bool? promoNotificationsEnabled}) => UserProfile(
+  UserProfile copyWith({bool? isLoggedIn, bool? promoNotificationsEnabled, int? collegeId}) => UserProfile(
         userId: userId,
         name: name,
         phone: phone,
         registerNo: registerNo,
         isLoggedIn: isLoggedIn ?? this.isLoggedIn,
         promoNotificationsEnabled: promoNotificationsEnabled ?? this.promoNotificationsEnabled,
+        collegeId: collegeId ?? this.collegeId,
       );
   Map<String, dynamic> toJson() => {
         'user_id': userId,
@@ -280,6 +296,7 @@ class UserProfile {
         'register_no': registerNo,
         'is_logged_in': isLoggedIn,
         'promo_notifications_enabled': promoNotificationsEnabled,
+        'college_id': collegeId,
       };
   factory UserProfile.fromJson(Map<String, dynamic> j) => UserProfile(
         userId: j['user_id'] as int,
@@ -288,7 +305,57 @@ class UserProfile {
         registerNo: (j['register_no'] as String?) ?? '',
         isLoggedIn: (j['is_logged_in'] as bool?) ?? false,
         promoNotificationsEnabled: (j['promo_notifications_enabled'] as bool?) ?? true,
+        collegeId: j['college_id'] as int?,
       );
+}
+
+class College {
+  const College({required this.id, required this.name, required this.city, required this.canteenCount, this.latitude, this.longitude, this.distanceMeters});
+  final int id;
+  final String name;
+  final String city;
+  final int canteenCount;
+  final double? latitude;
+  final double? longitude;
+  /// Only when the list was asked for near the phone's position.
+  final int? distanceMeters;
+}
+
+/// A Mom's Kitchen delivery address. Canteen orders are pickup and never use one.
+class DeliveryAddress {
+  const DeliveryAddress({
+    this.id,
+    required this.label,
+    required this.house,
+    required this.street,
+    this.landmark,
+    required this.city,
+    required this.pincode,
+    required this.latitude,
+    required this.longitude,
+  });
+  final int? id; // null until saved
+  final String label; // home | hostel | work | other
+  final String house;
+  final String street;
+  final String? landmark;
+  final String city;
+  final String pincode;
+  final double latitude;
+  final double longitude;
+
+  String get oneLine => [house, street, if (landmark != null && landmark!.isNotEmpty) landmark!, '$city $pincode'].join(', ');
+
+  Map<String, dynamic> toApi() => {
+        'label': label,
+        'house': house,
+        'street': street,
+        'landmark': landmark,
+        'city': city,
+        'pincode': pincode,
+        'latitude': latitude,
+        'longitude': longitude,
+      };
 }
 
 class AppNotification {
