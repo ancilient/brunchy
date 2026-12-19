@@ -16,6 +16,7 @@ import '../ui/states.dart';
 import '../ui/theme.dart';
 import 'address_map.dart';
 import 'how_it_works.dart';
+import 'update.dart';
 
 /// Soft warm shadow for the white cards (the mockup's `shadow-soft`).
 List<BoxShadow> get _softShadow => [
@@ -164,6 +165,12 @@ class _StudentHomeState extends State<StudentHome> {
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ListenableBuilder(
+                  listenable: s.update,
+                  builder: (_, __) => s.update.showBanner
+                      ? Padding(padding: const EdgeInsets.only(bottom: 12), child: UpdateBanner(update: s.update))
+                      : const SizedBox.shrink(),
+                ),
                 if (s.menuOffline)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),

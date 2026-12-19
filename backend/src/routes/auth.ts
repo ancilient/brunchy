@@ -71,6 +71,8 @@ authRouter.get('/app-config', async (_req, res) => {
     orderingPaused: s.orderingPaused,
     forceUpdate: s.forceUpdate,
     minAppVersion: s.minAppVersion,
+    latestAppVersion: s.latestAppVersion,
+    updateMessage: s.updateMessage || null,
     minOrderValue: s.minOrderValue,
     festivalTheme: themeLive ? { name: t.name, primaryColor: t.primaryColor, bannerUrl: t.bannerUrl } : null,
   });

@@ -300,6 +300,15 @@ describe('fees, GST number and app switches (Fees & app settings)', () => {
     expect((await client.patch('/admin/settings', { gstin: '123' }, admin)).status).toBe(400);
   });
 
+  it('serves the latest version and update message to the student app', async () => {
+    const r = await client.patch('/admin/settings', { latestAppVersion: '1.2.0', updateMessage: '  Faster checkout  ' }, admin);
+    expect(r.status).toBe(200);
+    const cfg = (await client.get('/app-config')).body;
+    expect(cfg.latestAppVersion).toBe('1.2.0');
+    expect(cfg.updateMessage).toBe('Faster checkout');
+    expect((await client.patch('/admin/settings', { latestAppVersion: '1.2' }, admin)).status).toBe(400);
+  });
+
   it('refuses out-of-range values and unknown fields; managers cannot change settings', async () => {
     expect((await client.patch('/admin/settings', { convenienceFeePct: 30 }, admin)).status).toBe(400);
     expect((await client.patch('/admin/settings', { somethingElse: 1 }, admin)).status).toBe(400);
