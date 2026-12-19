@@ -211,21 +211,70 @@ catalogRouter.delete('/admin/canteens/:id', need('content', 'edit'), adminOnly, 
 
 // ---------------------------------------------------------------- colleges
 
+const toCollege = (c: Row) => ({
+  id: c.college_id,
+  name: c.college_name,
+  city: c.city,
+  latitude: c.latitude === null ? null : Number(c.latitude),
+  longitude: c.longitude === null ? null : Number(c.longitude),
+  active: Boolean(c.is_active),
+});
+
+// The student app can find the nearest college, so the location is optional but worth filling.
+const collegeFields = z.object({
+  name: z.string().trim().min(2).max(150),
+  city: z.string().trim().max(80).default(''),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  active: z.boolean().default(true),
+});
+
+function collegeColumns(b: Partial<z.infer<typeof collegeFields>>) {
+  const map: Record<string, [string, unknown]> = {
+    name: ['college_name', b.name],
+    city: ['city', b.city],
+    latitude: ['latitude', b.latitude],
+    longitude: ['longitude', b.longitude],
+    active: ['is_active', b.active],
+  };
+  return Object.entries(map).filter(([k]) => k in b && (b as Row)[k] !== undefined).map(([, v]) => v);
+}
+
+const collegeTaken = (err: unknown) =>
+  isDuplicateKey(err) ? conflict('exists', 'Another college already has this name.') : err;
+
 catalogRouter.get('/admin/colleges', async (_req, res) => {
-  const list = await rows(pool, 'SELECT college_id, college_name FROM colleges ORDER BY college_name');
-  res.json({ items: list.map((c) => ({ id: c.college_id, name: c.college_name })), page: 1, pageSize: list.length, total: list.length });
+  const list = await rows(pool, 'SELECT * FROM colleges ORDER BY college_name');
+  res.json({ items: list.map(toCollege), page: 1, pageSize: list.length, total: list.length });
 });
 
 catalogRouter.post('/admin/colleges', need('content', 'edit'), async (req, res) => {
-  const b = z.object({ name: z.string().trim().min(2).max(150) }).parse(req.body);
+  const b = collegeFields.parse(req.body);
+  const cols = collegeColumns(b);
   try {
-    const r = await exec(pool, 'INSERT INTO colleges (college_name) VALUES (?)', [b.name]);
+    const r = await exec(pool, `INSERT INTO colleges (${cols.map((c) => c[0]).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, cols.map((c) => c[1]));
     await audit(pool, actor(panelOf(req)), 'admin_college_create', 'colleges', r.insertId, undefined, b);
-    res.status(201).json({ id: r.insertId, name: b.name });
+    res.status(201).json(toCollege((await one(pool, 'SELECT * FROM colleges WHERE college_id = ?', [r.insertId]))!));
   } catch (err) {
-    if (isDuplicateKey(err)) throw conflict('exists', 'This college already exists.');
-    throw err;
+    throw collegeTaken(err);
   }
+});
+
+catalogRouter.patch('/admin/colleges/:id', need('content', 'edit'), adminOnly, async (req, res) => {
+  const id = idOf(req.params.id, 'college');
+  const b = collegeFields.partial().parse(req.body);
+  const before = await one(pool, 'SELECT * FROM colleges WHERE college_id = ?', [id]);
+  if (!before) throw notFound('not_found', 'College not found');
+  const cols = collegeColumns(b);
+  if (cols.length) {
+    try {
+      await exec(pool, `UPDATE colleges SET ${cols.map((c) => `${c[0]} = ?`).join(', ')} WHERE college_id = ?`, [...cols.map((c) => c[1]), id]);
+    } catch (err) {
+      throw collegeTaken(err);
+    }
+    await audit(pool, actor(panelOf(req)), 'admin_college_update', 'colleges', id, toCollege(before), b);
+  }
+  res.json(toCollege((await one(pool, 'SELECT * FROM colleges WHERE college_id = ?', [id]))!));
 });
 
 // ---------------------------------------------------------------- stalls

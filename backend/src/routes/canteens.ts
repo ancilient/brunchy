@@ -7,8 +7,11 @@ import { parseId } from '../util.js';
 
 export const canteensRouter = Router();
 
+/** ?collegeId= narrows the list to one college (screen 06). Without it every canteen comes back, as older apps expect. */
 canteensRouter.get('/canteens', requireAuth, async (req, res) => {
-  res.json(await listCanteens(currentUser(req).role !== 'student'));
+  const collegeId = req.query.collegeId === undefined ? undefined : parseId(req.query.collegeId);
+  if (collegeId === null) throw badRequest('INVALID_ID', 'Invalid college id');
+  res.json(await listCanteens(currentUser(req).role !== 'student', collegeId));
 });
 
 /** Supports If-None-Match, so an unchanged menu costs a 304 with no body. */
